@@ -118,15 +118,20 @@ export function Mascot({ mood, outfit, size = 170, species = 'bunny', fur = 'cre
       {/* vêtements du corps */}
       {o.body === 'sweater' && <path d="M62 160 q0 -28 48 -28 q48 0 48 28 v18 q0 24 -48 24 q-48 0 -48 -24z" fill="#f7a9a0" stroke="#e48a82" strokeWidth="3" />}
       {o.body === 'robe' && <><path d="M62 160 q0 -28 48 -28 q48 0 48 28 v22 q0 20 -48 20 q-48 0 -48 -20z" fill="#fff" stroke="#d9e2ee" strokeWidth="3" /><path d="M62 178 q48 12 96 0" stroke="#9bb8d9" strokeWidth="5" fill="none" /></>}
-      {/* bras (sous la tête, bien visibles sur les côtés du corps) */}
+      {/* bras : petites pattes rondes, collées au corps */}
       {(() => {
         const sleeve = o.body === 'sweater' ? { fill: '#f7a9a0', stroke: '#e48a82' } : o.body === 'robe' ? { fill: '#fff', stroke: '#d9e2ee' } : { fill: f.main, stroke: f.edge }
-        return (
-          <>
-            <g className="arm l"><ellipse cx="56" cy="176" rx="11" ry="19" fill={sleeve.fill} stroke={sleeve.stroke} strokeWidth="3" transform="rotate(12 56 176)" /><circle cx="52" cy="192" r="8" fill={f.main} stroke={f.edge} strokeWidth="3" /></g>
-            <g className="arm r"><ellipse cx="164" cy="176" rx="11" ry="19" fill={sleeve.fill} stroke={sleeve.stroke} strokeWidth="3" transform="rotate(-12 164 176)" /><circle cx="168" cy="192" r="8" fill={f.main} stroke={f.edge} strokeWidth="3" /></g>
-          </>
-        )
+        const arm = (side: 'l' | 'r') => {
+          const k = side === 'l' ? -1 : 1
+          return (
+            <g className={`arm ${side}`} transform={`translate(${110 + k * 52} 152) rotate(${k * -14})`}>
+              <path d="M0 0 c13 0 15 16 14 28 c-1 14 -27 14 -28 0 c-1 -12 1 -28 14 -28z" fill={sleeve.fill} stroke={sleeve.stroke} strokeWidth="3" strokeLinejoin="round" />
+              {sleeve.fill !== f.main && <ellipse cx="0" cy="35" rx="9" ry="6" fill={f.main} stroke={f.edge} strokeWidth="2.5" />}
+              <path d="M-4 33 v3 M4 33 v3" stroke={f.inner} strokeWidth="2" strokeLinecap="round" opacity=".7" />
+            </g>
+          )
+        }
+        return <>{arm('l')}{arm('r')}</>
       })()}
       {/* tête */}
       <ellipse cx="110" cy="106" rx="64" ry="54" fill={f.main} stroke={f.edge} strokeWidth="3" />

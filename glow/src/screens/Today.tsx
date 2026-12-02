@@ -116,7 +116,7 @@ export function Today() {
                       <span className="emoji">{t.emoji}</span>
                       <span className="grow">
                         <b>{t.label}</b>
-                        <small>{stepById(t.step)?.label ?? CATEGORY_LABEL[t.category]}{prod?.brand ? ` · ${prod.brand}` : ''}{t.slots.length > 1 || t.everyDays > 1 || t.weekdays?.length ? ` · ${describeFreq({ ...t, slots: ['any'] })}` : ''}</small>
+                        <small>{stepById(t.step)?.label ?? CATEGORY_LABEL[t.category]}{prod?.brand ? ` · ${prod.brand}` : ''}{t.slots.length > 1 || t.everyDays > 1 || t.weekdays?.length || t.timesPerWeek ? ` · ${describeFreq({ ...t, slots: ['any'] })}` : ''}</small>
                       </span>
                       <span className="check">{on ? '✓' : ''}</span>
                       {pops.filter((p) => p.id === o.key).map((p) => <span key={p.k} className="pop">+10 ✨</span>)}

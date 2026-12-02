@@ -2,7 +2,7 @@ import { baseId, occKey, SLOT_ORDER } from './game'
 import { stepById, CATEGORY_EMOJI } from './steps'
 import type { Product, Slot, State, Task } from './types'
 
-export type Freq = Pick<Task, 'slots' | 'everyDays' | 'weekdays'>
+export type Freq = Pick<Task, 'slots' | 'everyDays' | 'weekdays' | 'timesPerWeek'>
 export const uid = () => Math.random().toString(36).slice(2, 9)
 
 const sortSlots = (s: Slot[]) => [...new Set(s)].sort((a, b) => SLOT_ORDER.indexOf(a) - SLOT_ORDER.indexOf(b))

@@ -26,6 +26,8 @@ export interface Task {
   everyDays: number
   /** jours précis de la semaine (0 = dimanche … 6 = samedi) */
   weekdays?: number[]
+  /** N fois par semaine, quels que soient les jours (ex. 3 douches par semaine) */
+  timesPerWeek?: number
   productId?: string
   /** étape de routine : sert à détecter les doublons */
   step?: string

@@ -266,7 +266,7 @@ form.row .ghost { margin-top: 0; }
 .mascot .eyes { transform-box: fill-box; transform-origin: center; animation: blink 5.2s infinite; }
 .mascot .ears { transform-box: fill-box; transform-origin: 50% 90%; animation: ear 6s ease-in-out infinite; }
 .mascot .tail { transform-box: fill-box; transform-origin: 20% 80%; animation: wag 2.4s ease-in-out infinite; }
-.mascot .arm.l { transform-box: fill-box; transform-origin: 50% 10%; }
+.mascot .arm.l { transform-box: view-box; }
 .mascot.sparkle .arm.l, .mascot.love .arm.l { animation: wave .8s ease-in-out infinite; }
 .mascot .held { transform-box: fill-box; animation: bob 3s ease-in-out infinite; }
 .mascot .fx text { animation: bob 3s ease-in-out infinite; }
@@ -354,3 +354,8 @@ form.row .ghost { margin-top: 0; }
 .sheet-emoji { font-size: 44px; width: 92px; text-align: center; }
 .sheet-btns { display: flex; flex-direction: column; gap: 4px; }
 .sheet-btns button { width: auto; margin: 0; padding: 7px 12px; font-size: 13px; }
+
+.stepper { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 8px 0; }
+.stepper button { all: unset; cursor: pointer; width: 38px; height: 38px; border-radius: 50%; background: var(--accent-soft); border: 2px solid var(--accent); text-align: center; font-size: 22px; font-weight: 800; line-height: 34px; }
+.stepper b { min-width: 150px; text-align: center; }
+.suggest { margin: 6px 0 10px; }

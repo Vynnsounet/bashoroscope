@@ -5,10 +5,30 @@ import { Mascot } from '../Mascot'
 import { CONCERNS, GOALS, SKIN_TYPES } from '../rewards'
 import { ChipSelect, FrequencyPicker, type Freq } from '../ui'
 import { patchTask as patchTaskIn } from '../routine'
-import { stepsFor, stepById } from '../steps'
+import { stepsFor, stepById, inferStep, CATEGORY_EMOJI, type Step } from '../steps'
 import { Reminders } from './Reminders'
 import { download } from '../reminders'
 import type { Category, State, Task } from '../types'
+
+interface Suggestion { step: string; label?: string; freq: { slots: Task['slots']; everyDays: number; weekdays?: number[]; timesPerWeek?: number } }
+const SUGGESTIONS: Suggestion[] = [
+  { step: 'bodyscrub', freq: { slots: ['any'], everyDays: 1, timesPerWeek: 1 } },
+  { step: 'intimate', freq: { slots: ['any'], everyDays: 1 } },
+  { step: 'body', freq: { slots: ['evening'], everyDays: 1 } },
+  { step: 'hands', freq: { slots: ['any'], everyDays: 1 } },
+  { step: 'deodorant', freq: { slots: ['morning'], everyDays: 1 } },
+  { step: 'shaving', freq: { slots: ['any'], everyDays: 1, timesPerWeek: 2 } },
+  { step: 'mouthwash', freq: { slots: ['evening'], everyDays: 1 } },
+  { step: 'floss', freq: { slots: ['evening'], everyDays: 1 } },
+  { step: 'conditioner', freq: { slots: ['any'], everyDays: 2 } },
+  { step: 'hairmask', freq: { slots: ['any'], everyDays: 7 } },
+  { step: 'exfoliant', freq: { slots: ['evening'], everyDays: 1, timesPerWeek: 2 } },
+  { step: 'facemask', freq: { slots: ['evening'], everyDays: 7 } },
+  { step: 'eyes', freq: { slots: ['morning', 'evening'], everyDays: 1 } },
+  { step: 'lips', freq: { slots: ['any'], everyDays: 1 } },
+  { step: 'toner', freq: { slots: ['morning', 'evening'], everyDays: 1 } },
+  { step: 'makeup', freq: { slots: ['evening'], everyDays: 1 } },
+]
 
 export function Me({ replace }: { replace: (s: State) => void }) {
   const { state, update } = useGlow()
@@ -22,10 +42,20 @@ export function Me({ replace }: { replace: (s: State) => void }) {
   const [editId, setEditId] = useState<string | null>(null)
   const patchTask = (id: string, patch: Partial<Task>) => update((s) => patchTaskIn(s, id, patch))
 
+  const [step, setStep] = useState('')
   const add = () => {
     if (!label.trim()) return
-    update((s) => ({ ...s, tasks: [...s.tasks, { id: uid(), label: label.trim(), emoji: { skin: '🧴', teeth: '🪥', shower: '🚿', hair: '💆' }[cat], category: cat, ...freq }] }))
+    const st = step || inferStep(cat, label)
+    update((s) => ({ ...s, tasks: [...s.tasks, { id: uid(), label: label.trim(), emoji: stepById(st)?.emoji ?? CATEGORY_EMOJI[cat], category: cat, step: st, ...freq }] }))
     setLabel('')
+    setStep('')
+  }
+  const suggested = SUGGESTIONS.filter((x) => !state.tasks.some((t) => t.step === x.step))
+  const addSuggestion = (x: Suggestion) => {
+    const id = uid()
+    const st = stepById(x.step) as Step
+    update((s) => ({ ...s, tasks: [...s.tasks, { id, label: x.label ?? st.label, emoji: st.emoji, category: st.category, step: st.id, ...x.freq }] }))
+    setEditId(id)
   }
 
   const importFile = async (f?: File) => {
@@ -115,11 +145,26 @@ export function Me({ replace }: { replace: (s: State) => void }) {
             </li>
           ))}
         </ul>
+        {suggested.length > 0 && (
+          <>
+            <h3>Suggestions</h3>
+            <p className="muted small">Un geste en plus ? Touche pour l’ajouter, puis règle son rythme.</p>
+            <div className="tagrow suggest">
+              {suggested.map((x) => <button key={x.step} type="button" className="tag" onClick={() => addSuggestion(x)}>{stepById(x.step)?.emoji} {x.label ?? stepById(x.step)?.label}</button>)}
+            </div>
+          </>
+        )}
         <h3>Ajouter un soin</h3>
         <input placeholder="Ex : Masque en tissu" value={label} onChange={(e) => setLabel(e.target.value)} />
-        <select value={cat} onChange={(e) => { const c = e.target.value as Category; setCat(c); if (c === 'shower' || c === 'hair') setFreq({ ...freq, slots: ['any'] }) }}>
+        <select value={cat} onChange={(e) => { const c = e.target.value as Category; setCat(c); setStep(''); if (c === 'shower' || c === 'hair') setFreq({ ...freq, slots: ['any'] }) }}>
           {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
         </select>
+        <label>Étape de routine
+          <select value={step} onChange={(e) => setStep(e.target.value)}>
+            <option value="">Automatique</option>
+            {stepsFor(cat).map((st) => <option key={st.id} value={st.id}>{st.label}</option>)}
+          </select>
+        </label>
         <FrequencyPicker value={freq} onChange={setFreq} />
         <button className="primary" disabled={!label.trim()} onClick={add}>Ajouter</button>
       </section>

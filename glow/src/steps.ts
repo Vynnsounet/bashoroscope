@@ -14,11 +14,16 @@ export const STEPS: Step[] = [
   { id: 'spf', label: 'Protection solaire', emoji: '☀️', category: 'skin' },
   { id: 'facemask', label: 'Masque visage', emoji: '🧖', category: 'skin' },
   { id: 'lips', label: 'Soin des lèvres', emoji: '💋', category: 'skin' },
-  { id: 'body', label: 'Soin du corps / des mains', emoji: '🤲', category: 'skin' },
+  { id: 'body', label: 'Crème pour le corps', emoji: '🧴', category: 'skin' },
+  { id: 'hands', label: 'Crème pour les mains', emoji: '🤲', category: 'skin' },
   { id: 'toothpaste', label: 'Brossage / dentifrice', emoji: '🪥', category: 'teeth' },
   { id: 'mouthwash', label: 'Bain de bouche', emoji: '🫧', category: 'teeth' },
   { id: 'floss', label: 'Fil dentaire / interdentaire', emoji: '🦷', category: 'teeth' },
   { id: 'showergel', label: 'Gel douche / savon', emoji: '🚿', category: 'shower' },
+  { id: 'bodyscrub', label: 'Gommage pour le corps', emoji: '🧽', category: 'shower' },
+  { id: 'intimate', label: 'Gel intime', emoji: '🌸', category: 'shower' },
+  { id: 'shaving', label: 'Rasage / épilation', emoji: '🪒', category: 'shower' },
+  { id: 'deodorant', label: 'Déodorant', emoji: '🌿', category: 'shower' },
   { id: 'shampoo', label: 'Shampoing', emoji: '🧖', category: 'hair' },
   { id: 'conditioner', label: 'Après-shampoing', emoji: '💆', category: 'hair' },
   { id: 'hairmask', label: 'Masque / soin cheveux', emoji: '💆', category: 'hair' },
@@ -32,7 +37,7 @@ export const CATEGORY_EMOJI: Record<Category, string> = { skin: '🧴', teeth: '
 export const DEFAULT_TASK_STEPS: Record<string, string> = {
   's-am-clean': 'cleanser', 's-am-cream': 'moisturizer', 's-am-spf': 'spf',
   's-pm-clean': 'cleanser', 's-pm-serum': 'serum', 's-pm-cream': 'moisturizer',
-  't-am': 'toothpaste', 't-pm': 'toothpaste', 't-floss': 'floss',
+  't-am': 'toothpaste', 't-teeth': 'toothpaste', 't-pm': 'toothpaste', 't-floss': 'floss',
   'sh': 'showergel', 'h-shampoo': 'shampoo', 'h-mask': 'hairmask',
 }
 
@@ -43,6 +48,7 @@ const CATEGORY_RULES: [RegExp, Category][] = [
   [/shampo|apres-shampo|conditioner|cheveu|capillaire|hair|kerastase|olaplex|moroccanoil|klorane|elvive|fructis|gliss|pantene|furterer|ducray|dercos/, 'hair'],
   // un nettoyant visage passe avant « savon » (les catégories OBF listent souvent les deux)
   [/face ?clean|facial|visage|demaquill|micellaire|micellar|cleanser|reiniging|limpiador|gesichts/, 'skin'],
+  [/gommage corps|body scrub|scrub corps|gel intime|intimate|lactacyd|saforelle|toilette intime|deodorant|rasage|razor|epilation|shaving/, 'shower'],
   [/gel douche|douchegel|shower|savon|soap|body wash|bain moussant|syndet|huile lavante|gel lavant|lavant corps/, 'shower'],
 ]
 
@@ -53,8 +59,14 @@ const STEP_RULES: [RegExp, string][] = [
   [/apres-?\s?shampo|conditioner/, 'conditioner'],
   [/shampo|shampoo/, 'shampoo'],
   [/masque.*(cheveu|capillaire)|hair ?mask|olaplex|moroccanoil|elixir ultime|soin capillaire|bond/, 'hairmask'],
+  [/gommage corps|body scrub|scrub corps|exfoliant corps/, 'bodyscrub'],
+  [/gel intime|intimate|lactacyd|saforelle|toilette intime|hygiene intime/, 'intimate'],
+  [/deodorant|\bdeo\b|anti-?transpirant/, 'deodorant'],
+  [/rasage|razor|shaving|epilation|\bcire\b|gillette/, 'shaving'],
   [/gel douche|douche|shower|savon|soap|body wash|syndet|huile lavante|gel lavant/, 'showergel'],
   [/solaire|spf|sunscreen|\bsun\b|anthelios|photoderm|uvmune|bariesun|ombrelle|relief sun|capital soleil|unseen/, 'spf'],
+  [/creme (pour le )?corps|lait (pour le )?corps|lait corporel|body (lotion|cream|butter|milk)|beurre (de karite|corporel)|baume corps|soin du corps|hydratant corps/, 'body'],
+  [/creme (pour les )?mains|hand cream|handcreme|crema manos|soin des mains/, 'hands'],
   [/contour (des )?yeux|eye ?cream|\beyes?\b/, 'eyes'],
   [/levres|\blip\b|\blips\b|labello|baume a levres/, 'lips'],
   [/exfoli|peeling|\baha\b|\bbha\b|glycolic|salicylic|acide salicylique|acide glycolique/, 'exfoliant'],

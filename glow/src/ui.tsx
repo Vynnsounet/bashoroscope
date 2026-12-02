@@ -27,7 +27,7 @@ export function ChipSelect({ options, value, onChange, custom }: { options: stri
   )
 }
 
-export type Freq = Pick<Task, 'slots' | 'everyDays' | 'weekdays'>
+export type Freq = Pick<Task, 'slots' | 'everyDays' | 'weekdays' | 'timesPerWeek'>
 
 const SLOT_PRESETS: { label: string; slots: Slot[] }[] = [
   { label: '☀️ Matin', slots: ['morning'] },
@@ -50,6 +50,8 @@ const WEEK = [1, 2, 3, 4, 5, 6, 0] // lundi → dimanche
 export function FrequencyPicker({ value, onChange }: { value: Freq; onChange: (v: Freq) => void }) {
   const { slots, everyDays, weekdays } = value
   const precise = !!weekdays?.length
+  const weekly = !!value.timesPerWeek
+  const custom = !precise && !weekly && !RHYTHMS.some((r) => r.every === everyDays)
   const [other, setOther] = useState(false)
   const sameSlots = (a: Slot[], b: Slot[]) => a.length === b.length && a.every((x, i) => x === b[i])
   const matchesPreset = SLOT_PRESETS.some((p) => sameSlots(p.slots, slots))
@@ -88,16 +90,32 @@ export function FrequencyPicker({ value, onChange }: { value: Freq; onChange: (v
       <p className="lbl">À quel rythme ?</p>
       <div className="tagrow">
         {RHYTHMS.map((r) => (
-          <button key={r.id} type="button" className={`tag ${!precise && everyDays === r.every ? 'on' : ''}`} onClick={() => onChange({ slots, everyDays: r.every, weekdays: undefined })}>{r.label}</button>
+          <button key={r.id} type="button" className={`tag ${!precise && !weekly && everyDays === r.every ? 'on' : ''}`} onClick={() => onChange({ slots, everyDays: r.every, weekdays: undefined, timesPerWeek: undefined })}>{r.label}</button>
         ))}
-        <button type="button" className={`tag ${precise ? 'on' : ''}`} onClick={() => onChange({ slots, everyDays, weekdays: precise ? undefined : [new Date().getDay()] })}>Jours précis</button>
+        <button type="button" className={`tag ${weekly ? 'on' : ''}`} onClick={() => onChange({ slots, everyDays: 1, weekdays: undefined, timesPerWeek: weekly ? undefined : 3 })}>N fois / semaine</button>
+        <button type="button" className={`tag ${custom ? 'on' : ''}`} onClick={() => onChange({ slots, everyDays: custom ? 1 : 4, weekdays: undefined, timesPerWeek: undefined })}>Autre rythme</button>
+        <button type="button" className={`tag ${precise ? 'on' : ''}`} onClick={() => onChange({ slots, everyDays, timesPerWeek: undefined, weekdays: precise ? undefined : [new Date().getDay()] })}>Jours précis</button>
       </div>
+      {weekly && (
+        <div className="stepper" aria-label="Fois par semaine">
+          <button type="button" aria-label="Moins" onClick={() => onChange({ ...value, timesPerWeek: Math.max(1, (value.timesPerWeek ?? 3) - 1) })}>−</button>
+          <b>{value.timesPerWeek} fois par semaine</b>
+          <button type="button" aria-label="Plus" onClick={() => onChange({ ...value, timesPerWeek: Math.min(7, (value.timesPerWeek ?? 3) + 1) })}>+</button>
+        </div>
+      )}
+      {custom && (
+        <div className="stepper" aria-label="Rythme en jours">
+          <button type="button" aria-label="Moins" onClick={() => onChange({ ...value, everyDays: Math.max(1, everyDays - 1) })}>−</button>
+          <b>Tous les {everyDays} jours</b>
+          <button type="button" aria-label="Plus" onClick={() => onChange({ ...value, everyDays: Math.min(90, everyDays + 1) })}>+</button>
+        </div>
+      )}
       {precise && (
         <div className="dayrow">
           {WEEK.map((d) => <button key={d} type="button" className={`day ${weekdays!.includes(d) ? 'on' : ''}`} onClick={() => toggleDay(d)} aria-label={DAYS_SHORT[d]}>{DAYS_SHORT[d][0]}</button>)}
         </div>
       )}
-      <p className="freq-sum">🗓 {describeFreq(value)} <small>({pwText})</small></p>
+      <p className="freq-sum">🗓 {describeFreq(value)} {!value.timesPerWeek && <small>({pwText})</small>}</p>
     </div>
   )
 }

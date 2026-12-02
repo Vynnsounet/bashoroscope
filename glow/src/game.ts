@@ -44,6 +44,11 @@ export function isDue(state: State, t: Task, date: string): boolean {
   if (date < state.start) return false
   if (t.weekdays?.length) return t.weekdays.includes(parse(date).getDay())
   if (anyDone(state, t, date)) return true
+  if (t.timesPerWeek) {
+    let n = 0
+    for (let d = weekStart(date); d < date; d = addDays(d, 1)) if (d >= state.start && anyDone(state, t, d)) n++
+    return n < t.timesPerWeek
+  }
   if (t.everyDays <= 1) return true
   for (let i = 1; i < 60; i++) {
     const d = addDays(date, -i)
@@ -67,9 +72,10 @@ export function dayStats(state: State, date: string) {
 }
 
 /** Rythme lisible : « Matin + soir · tous les jours ». */
-export function describeFreq(t: Pick<Task, 'slots' | 'everyDays' | 'weekdays'>): string {
+export function describeFreq(t: Pick<Task, 'slots' | 'everyDays' | 'weekdays' | 'timesPerWeek'>): string {
   const moments = t.slots[0] === 'any' ? '' : t.slots.map((s) => SLOT_LABEL[s].toLowerCase()).join(' + ')
-  const days = t.weekdays?.length
+  const days = t.timesPerWeek ? `${t.timesPerWeek} fois par semaine`
+    : t.weekdays?.length
     ? [...t.weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAYS_SHORT[d].toLowerCase()).join(', ')
     : t.everyDays <= 1 ? 'tous les jours'
     : t.everyDays === 7 ? 'chaque semaine'
@@ -79,8 +85,8 @@ export function describeFreq(t: Pick<Task, 'slots' | 'everyDays' | 'weekdays'>):
 }
 
 /** Nombre moyen d'occurrences par semaine. */
-export const perWeek = (t: Pick<Task, 'slots' | 'everyDays' | 'weekdays'>) =>
-  t.slots.length * (t.weekdays?.length ? t.weekdays.length : 7 / Math.max(1, t.everyDays))
+export const perWeek = (t: Pick<Task, 'slots' | 'everyDays' | 'weekdays' | 'timesPerWeek'>) =>
+  t.slots.length * (t.timesPerWeek ? t.timesPerWeek : t.weekdays?.length ? t.weekdays.length : 7 / Math.max(1, t.everyDays))
 
 /** Lundi de la semaine contenant `date`. */
 export function weekStart(date: string): string {
