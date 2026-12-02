@@ -4,7 +4,7 @@ import { badges, dayStats, levelFloor, levelFor, streak, today, totalXp } from '
 import { weeklyQuests } from '../quests'
 import { PALETTES } from '../rewards'
 import { Scene } from '../Scene'
-import type { Mood } from '../Mascot'
+import { Mascot, type Mood } from '../Mascot'
 import { toast } from '../reminders'
 import {
   SHOP, addBond, awayDays, bondLevel, daysTogether, eventFor, itemKey, petals, remember, rolled, seasonOf, speech, timeOfDay, unlocked,
@@ -25,6 +25,7 @@ export function Companion() {
   const [doing, setDoing] = useState<Doing>('none')
   const [snack, setSnack] = useState<string>()
   const [line, setLine] = useState<string>()
+  const [preview, setPreview] = useState<ShopItem | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>()
   const xp = totalXp(state)
   const lvl = levelFor(xp)
@@ -124,6 +125,7 @@ export function Companion() {
     if (bag < it.price) return toast(`Il te manque ${it.price - bag} pétales 🌸`)
     patch((s) => ({ ...s, pet: addBond({ ...s.pet, spent: s.pet.spent + it.price, owned: [...s.pet.owned, itemKey(it)] }, 2) }))
     equip(it)
+    setPreview(null)
     act('love', `Oh ! ${it.emoji} ${it.name} ! Merci, j’adore 💞`, 2000)
     toast(`${it.name} acheté ${it.emoji}`)
   }
@@ -134,6 +136,15 @@ export function Companion() {
     navigator.vibrate?.(30)
   }
 
+  const pv = tab === 'shop' ? preview : null
+  const shownPet = !pv ? pet
+    : pv.kind === 'species' ? { ...pet, species: pv.id }
+    : pv.kind === 'fur' ? { ...pet, fur: pv.id }
+    : pv.kind === 'wall' ? { ...pet, room: { ...pet.room, wall: pv.id } }
+    : pv.kind === 'rug' ? { ...pet, room: { ...pet.room, rug: pv.id } }
+    : pv.kind === 'decor' ? { ...pet, room: { ...pet.room, decor: pet.room.decor.includes(pv.id) ? pet.room.decor : [...pet.room.decor, pv.id] } }
+    : pet
+  const shownOutfit: Outfit = pv && ['head', 'face', 'body', 'hold', 'fx'].includes(pv.kind) ? ({ ...state.settings.equipped, [pv.kind]: pv.id } as Outfit) : state.settings.equipped
   const quests = weeklyQuests(state)
   const bs = badges(state)
 
@@ -141,7 +152,7 @@ export function Companion() {
     <>
       <h1 className="title">{name} 🐾</h1>
       <Scene
-        pet={pet} outfit={state.settings.equipped} mood={mood} doing={doing} snack={snack} onPet={pat}
+        pet={shownPet} outfit={shownOutfit} mood={mood} doing={doing} snack={snack} onPet={pat}
         bubble={<><small className="who">{name}</small>{line ?? greeting}</>}
       />
       <div className="statline">
@@ -195,10 +206,10 @@ export function Companion() {
               const open = unlocked(pet, it, lvl)
               const on = isOn(it)
               return (
-                <button key={it.id} className={`shop-item ${on ? 'on' : ''} ${!open && bag < it.price ? 'cant' : ''}`} onClick={() => (open ? equip(it) : buy(it))} aria-label={`${it.name}${open ? '' : ` — ${it.price} pétales`}`}>
+                <button key={it.id} className={`shop-item ${on ? 'on' : ''} ${preview && itemKey(preview) === itemKey(it) ? 'prev' : ''} ${!open && bag < it.price ? 'cant' : ''}`} onClick={() => { if (open) { equip(it); setPreview(null) } else setPreview(preview && itemKey(preview) === itemKey(it) ? null : it) }} aria-label={`${it.name}${open ? '' : ` — ${it.price} pétales`}`}>
                   <span className="e">{it.emoji}</span>
                   <small>{it.name}</small>
-                  {open ? (on ? <span className="tick">✓</span> : null) : <small className="price">🌸 {it.price}</small>}
+                  {open ? (on ? <span className="tick">✓</span> : null) : <small className="price">{it.free !== undefined && lvl < it.free ? `🔒 Niv. ${it.free}` : `🌸 ${it.price}`}</small>}
                   {it.note && !open && <small>{it.note}</small>}
                 </button>
               )
@@ -250,6 +261,26 @@ export function Companion() {
           <p className="muted small">Ensemble depuis {daysTogether(pet) + 1} jour{daysTogether(pet) ? 's' : ''}.</p>
         </section>
       )}
+      {pv && (
+        <aside className="sheet" role="dialog" aria-label="Aperçu">
+          {['head', 'face', 'body', 'hold', 'fx', 'species', 'fur'].includes(pv.kind)
+            ? <Mascot mood="happy" outfit={shownOutfit} species={shownPet.species} fur={shownPet.fur} size={92} />
+            : <span className="sheet-emoji">{pv.emoji}</span>}
+          <div className="grow">
+            <b>{pv.emoji} {pv.name}</b>
+            <small className="muted">Aperçu sur {name}{['wall', 'rug', 'decor'].includes(pv.kind) ? ' (voir la pièce en haut)' : ''}</small>
+            {pv.free !== undefined && lvl < pv.free
+              ? <small className="muted">🔒 Se débloque au niveau {pv.free}</small>
+              : <small className="price">🌸 {pv.price} · tu as {bag}</small>}
+          </div>
+          <div className="sheet-btns">
+            {!(pv.free !== undefined && lvl < pv.free) && <button className="primary sm" disabled={bag < pv.price} onClick={() => buy(pv)}>{bag < pv.price ? `Il manque ${pv.price - bag}` : 'Acheter'}</button>}
+            {['wall', 'rug', 'decor'].includes(pv.kind) && <button className="ghost sm" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Voir ↑</button>}
+            <button className="ghost sm" onClick={() => setPreview(null)}>Annuler</button>
+          </div>
+        </aside>
+      )}
+      {pv && <div style={{ height: 120 }} />}
     </>
   )
 }

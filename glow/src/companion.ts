@@ -175,7 +175,8 @@ export const shopItem = (kind: ShopKind, id: string) => SHOP.find((i) => i.kind 
 export const itemKey = (i: Pick<ShopItem, 'kind' | 'id'>) => `${i.kind}:${i.id}`
 
 export function unlocked(pet: Pet, item: ShopItem, level: number): boolean {
-  return item.price === 0 || (item.free !== undefined && level >= item.free) || pet.owned.includes(itemKey(item))
+  if (item.free !== undefined) return level >= item.free || pet.owned.includes(itemKey(item))
+  return item.price === 0 || pet.owned.includes(itemKey(item))
 }
 
 /* ---------- Dialogues ---------- */

@@ -107,7 +107,7 @@ export function Mascot({ mood, outfit, size = 170, species = 'bunny', fur = 'cre
   return (
     <svg viewBox="0 0 220 220" width={size} height={size} className={`mascot ${mood} ${doing !== 'none' ? 'doing-' + doing : ''}`} role="img" aria-label="Le compagnon">
       <ellipse cx="110" cy="208" rx="62" ry="8" fill={INK} opacity=".1" />
-      {o.body === 'cape' && <path d="M70 140 q-26 40 -16 70 h112 q10 -30 -16 -70z" fill="#e8718d" stroke="#c9526f" strokeWidth="3" strokeLinejoin="round" />}
+      {o.body === 'cape' && <path d="M74 136 q-48 28 -40 72 h152 q8 -44 -40 -72z" fill="#e8718d" stroke="#c9526f" strokeWidth="3" strokeLinejoin="round" />}
       <Tail species={species} f={f} />
       <Ears species={species} f={f} />
       {/* corps */}
@@ -118,9 +118,16 @@ export function Mascot({ mood, outfit, size = 170, species = 'bunny', fur = 'cre
       {/* vêtements du corps */}
       {o.body === 'sweater' && <path d="M62 160 q0 -28 48 -28 q48 0 48 28 v18 q0 24 -48 24 q-48 0 -48 -24z" fill="#f7a9a0" stroke="#e48a82" strokeWidth="3" />}
       {o.body === 'robe' && <><path d="M62 160 q0 -28 48 -28 q48 0 48 28 v22 q0 20 -48 20 q-48 0 -48 -20z" fill="#fff" stroke="#d9e2ee" strokeWidth="3" /><path d="M62 178 q48 12 96 0" stroke="#9bb8d9" strokeWidth="5" fill="none" /></>}
-      {/* bras */}
-      <ellipse className="arm l" cx="62" cy="164" rx="11" ry="17" fill={f.main} stroke={f.edge} strokeWidth="3" transform="rotate(14 62 164)" />
-      <ellipse className="arm r" cx="158" cy="164" rx="11" ry="17" fill={f.main} stroke={f.edge} strokeWidth="3" transform="rotate(-14 158 164)" />
+      {/* bras (sous la tête, bien visibles sur les côtés du corps) */}
+      {(() => {
+        const sleeve = o.body === 'sweater' ? { fill: '#f7a9a0', stroke: '#e48a82' } : o.body === 'robe' ? { fill: '#fff', stroke: '#d9e2ee' } : { fill: f.main, stroke: f.edge }
+        return (
+          <>
+            <g className="arm l"><ellipse cx="56" cy="176" rx="11" ry="19" fill={sleeve.fill} stroke={sleeve.stroke} strokeWidth="3" transform="rotate(12 56 176)" /><circle cx="52" cy="192" r="8" fill={f.main} stroke={f.edge} strokeWidth="3" /></g>
+            <g className="arm r"><ellipse cx="164" cy="176" rx="11" ry="19" fill={sleeve.fill} stroke={sleeve.stroke} strokeWidth="3" transform="rotate(-12 164 176)" /><circle cx="168" cy="192" r="8" fill={f.main} stroke={f.edge} strokeWidth="3" /></g>
+          </>
+        )
+      })()}
       {/* tête */}
       <ellipse cx="110" cy="106" rx="64" ry="54" fill={f.main} stroke={f.edge} strokeWidth="3" />
       {kitty && <ellipse cx="110" cy="122" rx="30" ry="22" fill={f.light} opacity=".8" />}
@@ -151,10 +158,10 @@ export function Mascot({ mood, outfit, size = 170, species = 'bunny', fur = 'cre
       {o.head === 'halo' && <ellipse className="halo" cx="110" cy="40" rx="30" ry="9" fill="none" stroke="#ffd166" strokeWidth="6" />}
       {/* objet en main */}
       {o.hold === 'balloon' && <g className="held"><path d="M160 164 q22 -40 20 -80" stroke="#8f7a69" strokeWidth="2" fill="none" /><ellipse cx="180" cy="70" rx="17" ry="21" fill="#ff8fab" stroke="#e8718d" strokeWidth="3" /></g>}
-      {o.hold === 'bouquet' && <text className="held" x="150" y="172" fontSize="34">💐</text>}
-      {o.hold === 'cup' && <text className="held" x="150" y="172" fontSize="32">🍵</text>}
-      {o.hold === 'book' && <text className="held" x="148" y="174" fontSize="32">📖</text>}
-      {o.hold === 'lollipop' && <text className="held" x="150" y="170" fontSize="32">🍭</text>}
+      {o.hold === 'bouquet' && <text className="held" x="146" y="196" fontSize="34">💐</text>}
+      {o.hold === 'cup' && <text className="held" x="146" y="196" fontSize="32">🍵</text>}
+      {o.hold === 'book' && <text className="held" x="146" y="198" fontSize="32">📖</text>}
+      {o.hold === 'lollipop' && <text className="held" x="148" y="196" fontSize="32">🍭</text>}
       {/* effets permanents */}
       {o.fx === 'sparkles' && <g fontSize="22" className="fx"><text x="170" y="56">✨</text><text x="14" y="90">✨</text><text x="176" y="150">✨</text></g>}
       {o.fx === 'bubbles' && <g fontSize="22" className="fx bubbles"><text x="172" y="70">🫧</text><text x="14" y="110">🫧</text><text x="172" y="150">🫧</text></g>}
