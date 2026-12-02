@@ -1,0 +1,46 @@
+name: Construire l'APK Glow
+
+on:
+  push:
+    branches: [main]
+    paths: ['glow/**', '.github/workflows/glow-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: glow/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+        working-directory: glow
+      - run: npm run build
+        working-directory: glow
+      - run: npx cap sync android
+        working-directory: glow
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: glow/android
+      - run: cp glow/android/app/build/outputs/apk/debug/app-debug.apk Glow.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Glow-apk
+          path: Glow.apk
+      - name: Publier dans les Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view glow-latest >/dev/null 2>&1 || gh release create glow-latest \
+            --title "Glow (dernier APK)" \
+            --notes "APK Android de Glow, reconstruit à chaque mise à jour de la branche principale."
+          gh release upload glow-latest Glow.apk --clobber

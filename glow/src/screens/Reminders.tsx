@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { uid, useGlow } from '../store'
 import { DAYS_FR, buildIcs, download, notifSupported, showNotif, toast } from '../reminders'
+import { askExactAlarms, exactAlarmsOk, isNative, nativePerm, nativeRequest, nativeTest, syncNativeReminders } from '../native'
 import type { Reminder } from '../types'
 
 const PRESETS: { label: string; time: string; days: number[]; kind: Reminder['kind'] }[] = [
@@ -11,7 +12,14 @@ const PRESETS: { label: string; time: string; days: number[]; kind: Reminder['ki
 
 export function Reminders() {
   const { state, update } = useGlow()
-  const [perm, setPerm] = useState(notifSupported() ? Notification.permission : 'unsupported')
+  const native = isNative()
+  const [perm, setPerm] = useState<string>(native ? 'prompt' : notifSupported() ? Notification.permission : 'unsupported')
+  const [exact, setExact] = useState(true)
+  useEffect(() => {
+    if (!native) return
+    nativePerm().then(setPerm).catch(() => {})
+    exactAlarmsOk().then(setExact)
+  }, [native])
   const [label, setLabel] = useState('')
   const [time, setTime] = useState('20:00')
   const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6])
@@ -21,6 +29,12 @@ export function Reminders() {
   const toggleDay = (list: number[], d: number) => (list.includes(d) ? list.filter((x) => x !== d) : [...list, d].sort())
 
   const ask = async () => {
+    if (native) {
+      const p = await nativeRequest()
+      setPerm(p)
+      if (p === 'granted') syncNativeReminders(state.reminders, state.profile.mascotName || 'Mochi')
+      return
+    }
     if (!notifSupported()) return
     const p = await Notification.requestPermission()
     setPerm(p)
@@ -64,11 +78,24 @@ export function Reminders() {
       {perm === 'unsupported' && <p className="muted small">Ce navigateur ne gère pas les notifications. Utilise l’export calendrier ci-dessous.</p>}
       {perm === 'default' && <button className="ghost" onClick={ask}>🔔 Autoriser les notifications</button>}
       {perm === 'denied' && <p className="muted small">Notifications bloquées : autorise-les dans les réglages du navigateur ou du téléphone.</p>}
-      {perm === 'granted' && <button className="ghost" onClick={async () => { if (!(await showNotif(`${state.profile.mascotName || 'Mochi'} 🌷`, 'Test : ça marche ! 💖'))) toast('Test : ça marche ! 💖') }}>Tester une notification</button>}
-      <p className="muted small">
-        Les rappels se déclenchent quand l’appli est ouverte ou en arrière-plan. Pour être prévenu·e même appli fermée, ajoute-les à ton calendrier : ton téléphone s’en charge.
-      </p>
-      <button className="ghost" disabled={!state.reminders.some((r) => r.enabled)} onClick={() => download('glow-rappels.ics', buildIcs(state.reminders), 'text/calendar')}>📅 Exporter vers mon calendrier</button>
+      {perm === 'granted' && native && <button className="ghost" onClick={() => nativeTest(state.profile.mascotName || 'Mochi')}>Tester une notification (dans 2 s)</button>}
+      {perm === 'granted' && native && !exact && (
+        <>
+          <p className="muted small">Pour des rappels à la minute près, autorise les « alarmes et rappels » pour Glow.</p>
+          <button className="ghost" onClick={askExactAlarms}>⏱️ Autoriser les alarmes précises</button>
+        </>
+      )}
+      {perm === 'granted' && !native && <button className="ghost" onClick={async () => { if (!(await showNotif(`${state.profile.mascotName || 'Mochi'} 🌷`, 'Test : ça marche ! 💖'))) toast('Test : ça marche ! 💖') }}>Tester une notification</button>}
+      {native ? (
+        <p className="muted small">Les rappels sonnent même appli fermée ou téléphone redémarré.</p>
+      ) : (
+        <>
+          <p className="muted small">
+            Les rappels se déclenchent quand l’appli est ouverte ou en arrière-plan. Pour être prévenu·e même appli fermée, ajoute-les à ton calendrier : ton téléphone s’en charge.
+          </p>
+          <button className="ghost" disabled={!state.reminders.some((r) => r.enabled)} onClick={() => download('glow-rappels.ics', buildIcs(state.reminders), 'text/calendar')}>📅 Exporter vers mon calendrier</button>
+        </>
+      )}
     </section>
   )
 }

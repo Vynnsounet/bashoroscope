@@ -17,6 +17,26 @@ npm run dev
 
 HTTPS est requis pour la caméra (scan, photos) et les notifications. Sur iPhone, les notifications ne fonctionnent qu'une fois l'appli ajoutée à l'écran d'accueil (iOS 16.4+).
 
+## Application Android (APK)
+L'appli est aussi empaquetée en vraie app Android avec Capacitor (dossier `android/`).
+
+**Télécharger** : une fois la branche fusionnée dans `main`, le workflow `glow-apk.yml` construit l'APK et le publie dans
+**Releases → « Glow (dernier APK) » → `Glow.apk`** (ou dans les artifacts de l'exécution du workflow).
+
+**Installer** : ouvrir `Glow.apk` sur le téléphone et autoriser l'installation depuis cette source (« sources inconnues »).
+Les mises à jour s'installent par-dessus sans perdre les données : l'APK est toujours signé avec la même clé (`android/glow-debug.keystore`).
+Cette clé est publique dans le dépôt : elle convient pour un usage personnel, pas pour publier sur le Play Store.
+
+**Compiler en local** (JDK 17+ et SDK Android avec la plateforme 34) :
+```
+npm install
+npm run android:apk
+# -> android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Dans l'APK, les rappels sont de vraies notifications Android programmées : elles sonnent même appli fermée.
+Sur Android 12+, autoriser « alarmes et rappels » pour une ponctualité à la minute (bouton dans Moi → Mes rappels).
+
 ## Rappels
 Réglables dans **Moi → Mes rappels**. Les notifications se déclenchent quand l'appli est ouverte ou en arrière-plan.
 Pour être prévenu·e appli fermée, exporter les rappels vers le calendrier du téléphone (fichier `.ics`).

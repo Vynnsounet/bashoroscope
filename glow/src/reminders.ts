@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { dueTasks, today } from './game'
 import type { Reminder, State } from './types'
+import { isNative } from './native'
 
 export const DAYS_FR = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']
 const FIRED = 'glow-fired'
@@ -60,6 +61,7 @@ export function useReminderScheduler(state: State) {
   const ref = useRef(state)
   ref.current = state
   useEffect(() => {
+    if (isNative()) return // en natif, les rappels sont programmés côté Android
     const tick = () => check(ref.current)
     const first = setTimeout(tick, 800) // laisse le temps à l'interface d'écouter les toasts
     const i = setInterval(tick, 20000)

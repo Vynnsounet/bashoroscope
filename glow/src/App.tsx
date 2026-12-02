@@ -7,6 +7,7 @@ import { Rewards } from './screens/Rewards'
 import { Me } from './screens/Me'
 import { Onboarding } from './Onboarding'
 import { useReminderScheduler } from './reminders'
+import { isNative, syncNativeReminders } from './native'
 
 const TABS = [
   { id: 'today', label: 'Aujourd’hui', icon: '🌷' },
@@ -22,6 +23,11 @@ export function App() {
   const [toastMsg, setToastMsg] = useState('')
 
   useReminderScheduler(state)
+
+  // Rappels natifs (Android) : resynchronisés à chaque modification
+  useEffect(() => {
+    if (isNative()) syncNativeReminders(state.reminders, state.profile.mascotName || 'Mochi').catch(() => {})
+  }, [state.reminders, state.profile.mascotName])
 
   // Thème clair/sombre + palette
   useEffect(() => {
