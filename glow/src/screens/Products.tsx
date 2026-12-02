@@ -5,6 +5,7 @@ import { CONCERNS } from '../rewards'
 import { CATEGORY_LABEL, SLOT_LABEL, describeFreq } from '../game'
 import { ChipSelect, FrequencyPicker, type Freq } from '../ui'
 import { searchCatalog } from '../catalog'
+import { bankLookup, searchBank, useBank } from '../bank'
 import { inferCategory, inferStep, stepById, stepsFor } from '../steps'
 import { addProductToRoutine, genericDuplicates, mergeInto, patchTask, siblingTasks } from '../routine'
 import type { Category, Product, Slot, Task } from '../types'
@@ -183,10 +184,16 @@ export function Products() {
   const [searchErr, setSearchErr] = useState('')
   const ctl = useRef<AbortController>()
 
-  const local: Hit[] = useMemo(
-    () => searchCatalog(q).map((c) => ({ key: c.id, name: c.name, brand: c.brand, category: c.category, step: c.step, concerns: c.concerns, source: 'catalog' as const })),
-    [q],
-  )
+  const bankReady = useBank()
+  const local: Hit[] = useMemo(() => {
+    const cat: Hit[] = searchCatalog(q).map((c) => ({ key: c.id, name: c.name, brand: c.brand, category: c.category, step: c.step, concerns: c.concerns, source: 'catalog' as const }))
+    const seen = new Set(cat.map((h) => `${h.brand} ${h.name}`.toLowerCase()))
+    const bk: Hit[] = searchBank(q, 40)
+      .filter((b) => !seen.has(`${b.brand} ${b.name}`.toLowerCase()))
+      .map((b) => ({ key: b.id, name: b.name, brand: b.brand, barcode: b.barcode, category: b.category, step: b.step, source: 'catalog' as const }))
+    return [...cat, ...bk]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, bankReady])
 
   const runSearch = async (more = false) => {
     const term = more && online ? online.term : q.trim()
@@ -230,11 +237,12 @@ export function Products() {
     setScanning(false)
     setBusy(true)
     setMsg('')
-    const found = await lookup(code)
+    const off = await bankLookup(code)
+    const found = off ? { name: off.name, brand: off.brand, category: off.category, step: off.step } : await lookup(code)
     setBusy(false)
     if (found) openDraft({ ...found, barcode: code, concerns: [] })
     else {
-      setMsg(`Code ${code} introuvable dans les bases en ligne : ajoute-le à la main 🌷`)
+      setMsg(`Code ${code} introuvable : ajoute-le à la main 🌷 (tu peux aussi le référencer sur openbeautyfacts.org pour aider tout le monde)`)
       openDraft({ barcode: code, name: '', brand: '', category: 'skin' })
     }
   }, [])
@@ -342,7 +350,7 @@ export function Products() {
             </>
           )}
           {local.length > 0 && !online && !searching && <p className="muted small">Appuie sur « Chercher » pour interroger aussi la base en ligne (Open Beauty Facts).</p>}
-          {online && <p className="muted small">Base collaborative : certains produits peuvent manquer ou être mal classés.</p>}
+          <p className="muted small">Base collaborative : certains produits peuvent manquer ou être mal classés. Données © contributeurs d'<a href="https://openbeautyfacts.org" target="_blank" rel="noreferrer">Open Beauty Facts</a> (licence ODbL).</p>
         </section>
       )}
 

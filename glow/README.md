@@ -40,3 +40,8 @@ Sur Android 12+, autoriser « alarmes et rappels » pour une ponctualité à la 
 ## Rappels
 Réglables dans **Moi → Mes rappels**. Les notifications se déclenchent quand l'appli est ouverte ou en arrière-plan.
 Pour être prévenu·e appli fermée, exporter les rappels vers le calendrier du téléphone (fichier `.ics`).
+
+## Banque de produits
+
+`public/products.json` (~53 000 produits, recherche et codes-barres hors ligne) est générée depuis l'export public d'[Open Beauty Facts](https://openbeautyfacts.org), © ses contributeurs, licence [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+Pour la régénérer : télécharger `en.openbeautyfacts.org.products.csv.gz` (static.openbeautyfacts.org/data), le décompresser, puis `node scripts/build-products.mjs export.csv`.
