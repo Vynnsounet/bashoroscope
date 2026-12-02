@@ -1,0 +1,55 @@
+import { createContext, useContext, useEffect, useState } from 'react'
+import type { State, Task } from './types'
+import { today } from './game'
+
+const KEY = 'glow-v1'
+
+const T = (id: string, label: string, emoji: string, category: Task['category'], slot: Task['slot'], everyDays = 1): Task => ({
+  id, label, emoji, category, slot, everyDays,
+})
+
+export const defaultTasks = (): Task[] => [
+  T('s-am-clean', 'Nettoyant visage', '🧼', 'skin', 'morning'),
+  T('s-am-cream', 'Crème hydratante', '🧴', 'skin', 'morning'),
+  T('s-am-spf', 'Protection solaire', '☀️', 'skin', 'morning'),
+  T('s-pm-clean', 'Démaquiller / nettoyer', '🫧', 'skin', 'evening'),
+  T('s-pm-serum', 'Sérum', '✨', 'skin', 'evening'),
+  T('s-pm-cream', 'Crème de nuit', '🌙', 'skin', 'evening'),
+  T('t-am', 'Brossage des dents', '🪥', 'teeth', 'morning'),
+  T('t-pm', 'Brossage des dents', '🪥', 'teeth', 'evening'),
+  T('t-floss', 'Fil dentaire', '🦷', 'teeth', 'evening'),
+  T('sh', 'Douche', '🚿', 'shower', 'any'),
+  T('h-shampoo', 'Shampoing', '🧖', 'hair', 'any', 2),
+  T('h-mask', 'Masque cheveux', '💆', 'hair', 'any', 7),
+]
+
+export const initialState = (): State => ({
+  start: today(),
+  tasks: defaultTasks(),
+  products: [],
+  log: {},
+  skin: {},
+  scans: 0,
+})
+
+function load(): State {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) return { ...initialState(), ...JSON.parse(raw) }
+  } catch { /* stockage indisponible */ }
+  return initialState()
+}
+
+export type Update = (fn: (s: State) => State) => void
+export const Ctx = createContext<{ state: State; update: Update }>(null as never)
+export const useGlow = () => useContext(Ctx)
+
+export function useStoreProvider() {
+  const [state, set] = useState<State>(load)
+  useEffect(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
+  }, [state])
+  return { state, update: ((fn) => set(fn)) as Update }
+}
+
+export const uid = () => Math.random().toString(36).slice(2, 9)

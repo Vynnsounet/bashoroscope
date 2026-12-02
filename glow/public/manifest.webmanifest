@@ -1,0 +1,9 @@
+{
+  "name": "Glow – ma routine douceur",
+  "short_name": "Glow",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fff4ea",
+  "theme_color": "#fff4ea",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

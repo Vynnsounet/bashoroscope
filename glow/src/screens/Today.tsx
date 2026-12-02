@@ -1,0 +1,103 @@
+import { useState } from 'react'
+import { useGlow } from '../store'
+import { CATEGORY_LABEL, dayStats, dueTasks, levelFloor, levelFor, streak, today, totalXp } from '../game'
+import { Mascot, type Mood } from '../Mascot'
+import type { Slot, Task } from '../types'
+
+const SLOTS: { slot: Slot; title: string }[] = [
+  { slot: 'morning', title: '☀️ Matin' },
+  { slot: 'evening', title: '🌙 Soir' },
+  { slot: 'any', title: '🫧 Dans la journée' },
+]
+
+function message(ratio: number, due: number, st: number) {
+  if (!due) return 'Rien de prévu aujourd’hui, profite 🍵'
+  if (ratio === 1) return 'Journée parfaite ! Je suis trop fier·e de toi 💖'
+  if (ratio >= 0.5) return 'Tu y es presque, encore un petit effort ✨'
+  if (ratio > 0) return 'Joli début ! Continue doucement 🌱'
+  return st > 2 ? `Ta série de ${st} jours compte sur toi 🔥` : 'Coucou ! On prend soin de nous aujourd’hui ? 🌷'
+}
+
+export function Today() {
+  const { state, update } = useGlow()
+  const [pops, setPops] = useState<{ id: string; k: number }[]>([])
+  const date = today()
+  const due = dueTasks(state, date)
+  const stats = dayStats(state, date)
+  const done = state.log[date] ?? []
+  const xp = totalXp(state)
+  const lvl = levelFor(xp)
+  const lo = levelFloor(lvl)
+  const hi = levelFloor(lvl + 1)
+  const st = streak(state)
+  const mood: Mood = stats.complete ? 'sparkle' : stats.ratio > 0 ? 'happy' : 'sleepy'
+
+  const toggle = (t: Task) => {
+    const on = done.includes(t.id)
+    update((s) => {
+      const cur = s.log[date] ?? []
+      return { ...s, log: { ...s.log, [date]: on ? cur.filter((x) => x !== t.id) : [...cur, t.id] } }
+    })
+    if (!on) {
+      const k = Date.now()
+      setPops((p) => [...p, { id: t.id, k }])
+      setTimeout(() => setPops((p) => p.filter((x) => x.k !== k)), 900)
+      navigator.vibrate?.(15)
+    }
+  }
+
+  const dateLabel = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+
+  return (
+    <>
+      <header className="hero card">
+        <div className="hero-top">
+          <div>
+            <p className="muted cap">{dateLabel}</p>
+            <h1>Bonjour 🌸</h1>
+          </div>
+          <div className="chips">
+            <span className="chip fire">🔥 {st}</span>
+            <span className="chip">Niv. {lvl}</span>
+          </div>
+        </div>
+        <div className="hero-body">
+          <Mascot mood={mood} level={lvl} />
+          <div className="bubble">{message(stats.ratio, due.length, st)}</div>
+        </div>
+        <div className="bar" aria-label="XP"><i style={{ width: `${((xp - lo) / (hi - lo)) * 100}%` }} /></div>
+        <p className="muted small">{xp - lo} / {hi - lo} XP vers le niveau {lvl + 1}</p>
+      </header>
+
+      {SLOTS.map(({ slot, title }) => {
+        const list = due.filter((t) => t.slot === slot)
+        if (!list.length) return null
+        return (
+          <section key={slot} className="card">
+            <h2>{title}</h2>
+            <ul className="tasks">
+              {list.map((t) => {
+                const on = done.includes(t.id)
+                const prod = state.products.find((p) => p.id === t.productId)
+                return (
+                  <li key={t.id}>
+                    <button className={`task ${on ? 'done' : ''}`} onClick={() => toggle(t)}>
+                      <span className="emoji">{t.emoji}</span>
+                      <span className="grow">
+                        <b>{t.label}</b>
+                        <small>{CATEGORY_LABEL[t.category]}{prod ? ` · ${prod.name}` : ''}{t.everyDays > 1 ? ` · tous les ${t.everyDays} j` : ''}</small>
+                      </span>
+                      <span className="check">{on ? '✓' : ''}</span>
+                      {pops.filter((p) => p.id === t.id).map((p) => <span key={p.k} className="pop">+10 ✨</span>)}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )
+      })}
+      {stats.complete && <p className="center muted">Bonus journée complète : +20 XP 🎉</p>}
+    </>
+  )
+}
