@@ -1,4 +1,4 @@
-import type { Category, State, Task } from './types'
+import type { Category, Slot, State, Task } from './types'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 export const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -21,25 +21,66 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   hair: 'Cheveux',
 }
 
+export const DAYS_SHORT = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']
+export const SLOT_ORDER: Slot[] = ['morning', 'noon', 'evening', 'any']
+export const SLOT_LABEL: Record<Slot, string> = { morning: 'Matin', noon: 'Midi', evening: 'Soir', any: 'Dans la journée' }
+export const SLOT_TITLE: Record<Slot, string> = { morning: '☀️ Matin', noon: '🌤️ Midi', evening: '🌙 Soir', any: '🫧 Dans la journée' }
+
+/** Clé d'une occurrence dans le journal. Un soin à un seul moment garde son id (compatible avec les anciennes données). */
+export const occKey = (t: Task, slot: Slot) => (t.slots.length > 1 ? `${t.id}@${slot}` : t.id)
+export const baseId = (k: string) => k.split('@')[0]
+
+export interface Occ { task: Task; slot: Slot; key: string }
+
+/** Vrai si l'occurrence est cochée ce jour-là (l'ancien id seul compte pour le premier moment). */
+export function isOccDone(state: State, date: string, o: Occ): boolean {
+  const l = state.log[date]
+  return !!l && (l.includes(o.key) || (o.slot === o.task.slots[0] && l.includes(o.task.id)))
+}
+
+const anyDone = (state: State, t: Task, date: string) => !!state.log[date]?.some((k) => baseId(k) === t.id)
+
 export function isDue(state: State, t: Task, date: string): boolean {
   if (date < state.start) return false
-  if (state.log[date]?.includes(t.id)) return true
+  if (t.weekdays?.length) return t.weekdays.includes(parse(date).getDay())
+  if (anyDone(state, t, date)) return true
   if (t.everyDays <= 1) return true
   for (let i = 1; i < 60; i++) {
     const d = addDays(date, -i)
     if (d < state.start) return true
-    if (state.log[d]?.includes(t.id)) return i >= t.everyDays
+    if (anyDone(state, t, d)) return i >= t.everyDays
   }
   return true
 }
 
-export const dueTasks = (state: State, date: string) => state.tasks.filter((t) => isDue(state, t, date))
+/** Occurrences du jour. Un soin non prévu ce jour-là n'apparaît que pour ce qui a déjà été coché. */
+export const dueOccurrences = (state: State, date: string): Occ[] =>
+  state.tasks.flatMap((t) => {
+    const occs = t.slots.map((slot) => ({ task: t, slot, key: occKey(t, slot) }))
+    return isDue(state, t, date) ? occs : date < state.start ? [] : occs.filter((o) => isOccDone(state, date, o))
+  })
 
 export function dayStats(state: State, date: string) {
-  const due = dueTasks(state, date)
-  const done = due.filter((t) => state.log[date]?.includes(t.id)).length
+  const due = dueOccurrences(state, date)
+  const done = due.filter((o) => isOccDone(state, date, o)).length
   return { due: due.length, done, ratio: due.length ? done / due.length : 0, complete: due.length > 0 && done === due.length }
 }
+
+/** Rythme lisible : « Matin + soir · tous les jours ». */
+export function describeFreq(t: Pick<Task, 'slots' | 'everyDays' | 'weekdays'>): string {
+  const moments = t.slots[0] === 'any' ? '' : t.slots.map((s) => SLOT_LABEL[s].toLowerCase()).join(' + ')
+  const days = t.weekdays?.length
+    ? [...t.weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAYS_SHORT[d].toLowerCase()).join(', ')
+    : t.everyDays <= 1 ? 'tous les jours'
+    : t.everyDays === 7 ? 'chaque semaine'
+    : t.everyDays === 14 ? 'toutes les 2 semaines'
+    : `tous les ${t.everyDays} jours`
+  return [moments && moments[0].toUpperCase() + moments.slice(1), days].filter(Boolean).join(' · ')
+}
+
+/** Nombre moyen d'occurrences par semaine. */
+export const perWeek = (t: Pick<Task, 'slots' | 'everyDays' | 'weekdays'>) =>
+  t.slots.length * (t.weekdays?.length ? t.weekdays.length : 7 / Math.max(1, t.everyDays))
 
 /** Lundi de la semaine contenant `date`. */
 export function weekStart(date: string): string {
@@ -47,9 +88,9 @@ export function weekStart(date: string): string {
   return addDays(date, -dow)
 }
 
-export function slotComplete(state: State, date: string, slot: 'morning' | 'evening'): boolean {
-  const due = dueTasks(state, date).filter((t) => t.slot === slot)
-  return due.length > 0 && due.every((t) => state.log[date]?.includes(t.id))
+export function slotComplete(state: State, date: string, slot: Slot): boolean {
+  const due = dueOccurrences(state, date).filter((o) => o.slot === slot)
+  return due.length > 0 && due.every((o) => isOccDone(state, date, o))
 }
 
 const dayXp = (state: State, date: string) => {
@@ -92,8 +133,8 @@ export function streak(state: State): number {
 export function countDone(state: State, category?: Category): number {
   let n = 0
   for (const [, ids] of Object.entries(state.log))
-    for (const id of ids) {
-      const t = state.tasks.find((x) => x.id === id)
+    for (const key of ids) {
+      const t = state.tasks.find((x) => x.id === baseId(key))
       if (t && (!category || t.category === category)) n++
     }
   return n

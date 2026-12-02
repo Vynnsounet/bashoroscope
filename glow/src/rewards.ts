@@ -22,3 +22,6 @@ export const PALETTES = [
 
 export const SKIN_TYPES = ['Normale', 'Sèche', 'Grasse', 'Mixte', 'Sensible']
 export const GOALS = ['Peau nette', 'Hydratation', 'Éclat', 'Moins de boutons', 'Calmer les rougeurs', 'Routine régulière', 'Me chouchouter']
+
+/** Problématiques de peau. Les noms recoupent les tags du check-in quotidien. */
+export const CONCERNS = ['Boutons', 'Points noirs', 'Rougeurs', 'Sécheresse', 'Brillance', 'Taches', 'Rides', 'Teint terne', 'Pores dilatés', 'Cernes', 'Irritation', 'Cicatrices']

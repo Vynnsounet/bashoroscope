@@ -1,17 +1,10 @@
 import { useState } from 'react'
 import { useGlow } from '../store'
-import { CATEGORY_LABEL, addDays, dayStats, dueTasks, levelFloor, levelFor, streak, today, totalXp } from '../game'
+import { SLOT_ORDER, SLOT_TITLE, addDays, dayStats, describeFreq, dueOccurrences, isOccDone, levelFloor, levelFor, streak, today, totalXp, CATEGORY_LABEL, type Occ } from '../game'
 import { Mascot, type Mood } from '../Mascot'
 import { PHASES, cycleInfo } from '../cycle'
 import { toast } from '../reminders'
 import { weeklyQuests } from '../quests'
-import type { Slot, Task } from '../types'
-
-const SLOTS: { slot: Slot; title: string }[] = [
-  { slot: 'morning', title: '☀️ Matin' },
-  { slot: 'evening', title: '🌙 Soir' },
-  { slot: 'any', title: '🫧 Dans la journée' },
-]
 
 function message(ratio: number, due: number, st: number) {
   if (!due) return 'Rien de prévu aujourd’hui, profite 🍵'
@@ -31,9 +24,8 @@ export function Today() {
   const { state, update } = useGlow()
   const [pops, setPops] = useState<{ id: string; k: number }[]>([])
   const date = today()
-  const due = dueTasks(state, date)
+  const due = dueOccurrences(state, date)
   const stats = dayStats(state, date)
-  const done = state.log[date] ?? []
   const xp = totalXp(state)
   const lvl = levelFor(xp)
   const lo = levelFloor(lvl)
@@ -51,18 +43,20 @@ export function Today() {
   const comeback = hadActivity && st === 0 && stats.done === 0 && date > state.start && !(yesterday.done > 0 && yesterday.ratio >= 0.5)
   const hint = COMEBACK[new Date().getDate() % COMEBACK.length]
 
-  const toggle = (t: Task) => {
-    const on = done.includes(t.id)
+  const toggle = (o: Occ) => {
+    const on = isOccDone(state, date, o)
     update((s) => {
       const cur = s.log[date] ?? []
-      return { ...s, log: { ...s.log, [date]: on ? cur.filter((x) => x !== t.id) : [...cur, t.id] } }
+      // retirer aussi l'ancien id seul (données d'avant les rythmes multiples)
+      const next = on ? cur.filter((x) => x !== o.key && !(o.slot === o.task.slots[0] && x === o.task.id)) : [...cur, o.key]
+      return { ...s, log: { ...s.log, [date]: next } }
     })
     if (!on) {
       const k = Date.now()
-      setPops((p) => [...p, { id: t.id, k }])
+      setPops((p) => [...p, { id: o.key, k }])
       setTimeout(() => setPops((p) => p.filter((x) => x.k !== k)), 900)
       navigator.vibrate?.(15)
-      if (due.length > 0 && done.length + 1 === due.length) toast(`Journée parfaite ! +20 XP bonus 🎉`)
+      if (due.length > 0 && stats.done + 1 === due.length) toast(`Journée parfaite ! +20 XP bonus 🎉`)
     }
   }
 
@@ -98,26 +92,27 @@ export function Today() {
         <p className="notice">🎯 {claimable} quête{claimable > 1 ? 's' : ''} à réclamer dans l’onglet Récompenses !</p>
       )}
 
-      {SLOTS.map(({ slot, title }) => {
-        const list = due.filter((t) => t.slot === slot)
+      {SLOT_ORDER.map((slot) => {
+        const list = due.filter((o) => o.slot === slot)
         if (!list.length) return null
         return (
           <section key={slot} className="card">
-            <h2>{title}</h2>
+            <h2>{SLOT_TITLE[slot]}</h2>
             <ul className="tasks">
-              {list.map((t) => {
-                const on = done.includes(t.id)
+              {list.map((o) => {
+                const t = o.task
+                const on = isOccDone(state, date, o)
                 const prod = state.products.find((p) => p.id === t.productId)
                 return (
-                  <li key={t.id}>
-                    <button className={`task ${on ? 'done' : ''}`} onClick={() => toggle(t)}>
+                  <li key={o.key}>
+                    <button className={`task ${on ? 'done' : ''}`} onClick={() => toggle(o)}>
                       <span className="emoji">{t.emoji}</span>
                       <span className="grow">
                         <b>{t.label}</b>
-                        <small>{CATEGORY_LABEL[t.category]}{prod ? ` · ${prod.name}` : ''}{t.everyDays > 1 ? ` · tous les ${t.everyDays} j` : ''}</small>
+                        <small>{CATEGORY_LABEL[t.category]}{prod ? ` · ${prod.name}` : ''}{t.slots.length > 1 || t.everyDays > 1 || t.weekdays?.length ? ` · ${describeFreq({ ...t, slots: ['any'] })}` : ''}</small>
                       </span>
                       <span className="check">{on ? '✓' : ''}</span>
-                      {pops.filter((p) => p.id === t.id).map((p) => <span key={p.k} className="pop">+10 ✨</span>)}
+                      {pops.filter((p) => p.id === o.key).map((p) => <span key={p.k} className="pop">+10 ✨</span>)}
                     </button>
                   </li>
                 )

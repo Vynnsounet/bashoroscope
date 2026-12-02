@@ -71,8 +71,9 @@ function Checkin() {
         <div className="moods">
           {STRESS.map((m, i) => <button key={m} className={stress === i + 1 ? 'on' : ''} onClick={() => setStress(stress === i + 1 ? 0 : ((i + 1) as SkinEntry['stress'] & number))}>{m}</button>)}
         </div>
+        <p className="lbl">Ce que je remarque aujourd’hui</p>
         <div className="tagrow">
-          {SKIN_TAGS.map((t) => <button key={t} className={`tag ${tags.includes(t) ? 'on' : ''}`} onClick={() => setTags((c) => (c.includes(t) ? c.filter((x) => x !== t) : [...c, t]))}>{t}</button>)}
+          {[...state.profile.concerns, ...SKIN_TAGS.filter((t) => !state.profile.concerns.includes(t))].map((t) => <button key={t} className={`tag ${tags.includes(t) ? 'on' : ''}`} onClick={() => setTags((c) => (c.includes(t) ? c.filter((x) => x !== t) : [...c, t]))}>{t}</button>)}
         </div>
         <textarea placeholder="Une petite note (sommeil, alimentation, nouveau produit…)" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
         <button className="primary" disabled={!score} onClick={save}>{saved ? 'Enregistré ✓' : existing ? 'Mettre à jour' : 'Enregistrer (+5 XP)'}</button>
@@ -94,6 +95,23 @@ function Analyses() {
   const skinPath = path('score'), stressPath = path('stress')
   const { items, entries } = insights(state)
 
+  // Évolution de chaque problématique : 14 derniers jours vs 14 jours précédents
+  const win = (from: number) => {
+    const ds = Array.from({ length: 14 }, (_, i) => addDays(date, -from - i)).filter((d) => state.skin[d])
+    return { total: ds.length, ds }
+  }
+  const cur = win(0), prev = win(14)
+  const concernRows = state.profile.concerns.map((c) => {
+    const n = cur.ds.filter((d) => state.skin[d].tags.includes(c)).length
+    const m = prev.ds.filter((d) => state.skin[d].tags.includes(c)).length
+    let trend: 'up' | 'down' | 'same' | null = null
+    if (cur.total >= 3 && prev.total >= 3) {
+      const diff = n / cur.total - m / prev.total
+      trend = diff <= -0.15 ? 'down' : diff >= 0.15 ? 'up' : 'same'
+    }
+    return { c, n, trend }
+  })
+
   return (
     <>
       <section className="card">
@@ -110,6 +128,25 @@ function Analyses() {
           </>
         ) : <p className="muted">Fais ton premier check-in pour voir ta courbe ✨</p>}
       </section>
+
+      {concernRows.length > 0 && (
+        <section className="card">
+          <h2>Mes problématiques 🎯</h2>
+          {cur.total === 0 && <p className="muted small">Coche-les dans ton check-in pour suivre leur évolution.</p>}
+          {concernRows.map(({ c, n, trend }) => (
+            <div key={c} className="trend">
+              <b>{c}</b>
+              <span>
+                {n}/{cur.total} jours{' '}
+                {trend === 'down' && <span className="down">▼ en baisse 🎉</span>}
+                {trend === 'up' && <span className="up">▲ en hausse</span>}
+                {trend === 'same' && <span className="muted">≈ stable</span>}
+              </span>
+            </div>
+          ))}
+          <p className="muted small">Sur les 14 derniers jours, comparés aux 14 précédents.</p>
+        </section>
+      )}
 
       <section className="card">
         <h2>Ce que ma peau me dit 💡</h2>

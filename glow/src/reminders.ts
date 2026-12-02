@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { dueTasks, today } from './game'
+import { DAYS_SHORT, dueOccurrences, isOccDone, today } from './game'
 import type { Reminder, State } from './types'
 import { isNative } from './native'
 
-export const DAYS_FR = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']
+export const DAYS_FR = DAYS_SHORT
 const FIRED = 'glow-fired'
 
 export const toast = (msg: string) => window.dispatchEvent(new CustomEvent('glow-toast', { detail: msg }))
@@ -24,8 +24,8 @@ export async function showNotif(title: string, body: string) {
 
 function skip(state: State, r: Reminder, date: string): boolean {
   if (r.kind === 'morning' || r.kind === 'evening') {
-    const due = dueTasks(state, date).filter((t) => t.slot === r.kind)
-    return due.length > 0 && due.every((t) => state.log[date]?.includes(t.id))
+    const due = dueOccurrences(state, date).filter((o) => o.slot === r.kind)
+    return due.length > 0 && due.every((o) => isOccDone(state, date, o))
   }
   if (r.kind === 'photo') {
     const d = new Date(date + 'T12:00')

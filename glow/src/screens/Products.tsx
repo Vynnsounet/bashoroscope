@@ -1,7 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
 import { uid, useGlow } from '../store'
 import { Scanner } from '../Scanner'
-import type { Product, Slot, Task } from '../types'
+import { CONCERNS } from '../rewards'
+import { describeFreq } from '../game'
+import { ChipSelect, FrequencyPicker, type Freq } from '../ui'
+import type { Product, Task } from '../types'
 
 async function lookup(code: string): Promise<Partial<Product> | null> {
   try {
@@ -31,6 +34,55 @@ async function search(q: string, signal: AbortSignal): Promise<Hit[]> {
     .map((p) => ({ code: p.code, name: p.product_name.trim(), brand: (p.brands ?? '').split(',')[0].trim(), image: p.image_front_small_url, ingredients: p.ingredients_text }))
 }
 
+function ProductCard({ p, open, onToggle }: { p: Product; open: boolean; onToggle: () => void }) {
+  const { state, update } = useGlow()
+  const linked = state.tasks.filter((t) => t.productId === p.id)
+  const [freq, setFreq] = useState<Freq>({ slots: ['morning'], everyDays: 1 })
+  const concernOptions = [...new Set([...CONCERNS, ...state.profile.concerns])]
+  const patchTask = (id: string, patch: Partial<Task>) => update((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }))
+  const setConcerns = (concerns: string[]) => update((s) => ({ ...s, products: s.products.map((x) => (x.id === p.id ? { ...x, concerns } : x)) }))
+  const addToRoutine = () => update((s) => ({ ...s, tasks: [...s.tasks, { id: uid(), label: p.name, emoji: '🧴', category: 'skin', productId: p.id, ...freq }] }))
+
+  return (
+    <section className="card productcard">
+      <div className="product">
+        {p.image ? <img className="thumb" src={p.image} alt="" /> : <div className="thumb ph">🧴</div>}
+        <div className="grow">
+          <b>{p.name}</b>
+          <small>{p.brand || 'Marque inconnue'}</small>
+          {linked.length > 0
+            ? linked.map((t) => <small key={t.id} className="ok">🗓 {describeFreq(t)}</small>)
+            : <small>Pas encore dans ta routine</small>}
+          {!!p.concerns?.length && <div className="concern-row">{p.concerns.map((c) => <span key={c} className="mini">{c}</span>)}</div>}
+        </div>
+        <button className="x" aria-label="Supprimer" onClick={() => update((s) => ({ ...s, products: s.products.filter((x) => x.id !== p.id), tasks: s.tasks.filter((t) => t.productId !== p.id) }))}>×</button>
+      </div>
+      <button className="ghost sm" onClick={onToggle}>{open ? 'Fermer' : linked.length ? '⚙️ Régler le rythme' : '➕ Ajouter à ma routine'}</button>
+      {open && (
+        <div className="editpanel">
+          <p className="lbl">Problématiques ciblées</p>
+          <ChipSelect options={concernOptions} value={p.concerns ?? []} onChange={setConcerns} />
+          {linked.length > 0 ? (
+            <>
+              {linked.map((t) => (
+                <div key={t.id}>
+                  <FrequencyPicker value={t} onChange={(f) => patchTask(t.id, f)} />
+                  <button className="link danger" onClick={() => update((s) => ({ ...s, tasks: s.tasks.filter((x) => x.id !== t.id) }))}>Retirer de ma routine</button>
+                </div>
+              ))}
+            </>
+          ) : (
+            <>
+              <FrequencyPicker value={freq} onChange={setFreq} />
+              <button className="primary" onClick={addToRoutine}>Ajouter à ma routine</button>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function Products() {
   const { state, update } = useGlow()
   const [scanning, setScanning] = useState(false)
@@ -38,6 +90,7 @@ export function Products() {
   const [msg, setMsg] = useState('')
   const [manual, setManual] = useState('')
   const [busy, setBusy] = useState(false)
+  const [openId, setOpenId] = useState<string | null>(null)
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<Hit[] | null>(null)
   const [searching, setSearching] = useState(false)
@@ -86,17 +139,12 @@ export function Products() {
 
   const saveDraft = () => {
     if (!draft?.name?.trim()) return
-    const p: Product = { id: uid(), name: draft.name.trim(), brand: draft.brand?.trim() ?? '', barcode: draft.barcode, image: draft.image, ingredients: draft.ingredients }
+    const p: Product = { id: uid(), name: draft.name.trim(), brand: draft.brand?.trim() ?? '', barcode: draft.barcode, image: draft.image, ingredients: draft.ingredients, concerns: draft.concerns ?? [] }
     update((s) => ({ ...s, products: [p, ...s.products], scans: draft.barcode ? s.scans + 1 : s.scans }))
     setDraft(null)
     setMsg('')
+    setOpenId(p.id) // ouvre directement le réglage du rythme
   }
-
-  const addToRoutine = (p: Product, slot: Slot) =>
-    update((s) => {
-      const t: Task = { id: uid(), label: p.name, emoji: '🧴', category: 'skin', slot, everyDays: 1, productId: p.id }
-      return { ...s, tasks: [...s.tasks, t] }
-    })
 
   return (
     <>
@@ -108,7 +156,7 @@ export function Products() {
           <button className="ghost" disabled={manual.length < 8} onClick={() => { handleCode(manual); setManual('') }}>OK</button>
         </div>
         <form className="row" onSubmit={(e) => { e.preventDefault(); runSearch() }}>
-          <input type="search" placeholder="🔎 Chercher par nom ou marque" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" placeholder="🔎 Nom ou marque" value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="ghost" type="submit" disabled={q.trim().length < 2 || searching}>{searching ? '…' : 'Chercher'}</button>
         </form>
         <button className="link" onClick={() => setDraft({ name: '', brand: '' })}>+ Ajouter à la main</button>
@@ -122,6 +170,8 @@ export function Products() {
           {draft.image && <img className="thumb" src={draft.image} alt="" />}
           <input placeholder="Nom du produit" value={draft.name ?? ''} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           <input placeholder="Marque" value={draft.brand ?? ''} onChange={(e) => setDraft({ ...draft, brand: e.target.value })} />
+          <p className="lbl">Problématiques ciblées <small>(optionnel)</small></p>
+          <ChipSelect options={[...new Set([...CONCERNS, ...state.profile.concerns])]} value={draft.concerns ?? []} onChange={(c) => setDraft({ ...draft, concerns: c })} />
           <div className="row">
             <button className="primary" disabled={!draft.name?.trim()} onClick={saveDraft}>Ajouter{draft.barcode ? ' (+15 XP)' : ''}</button>
             <button className="ghost" onClick={() => setDraft(null)}>Annuler</button>
@@ -154,27 +204,7 @@ export function Products() {
       )}
 
       {state.products.length === 0 && !draft && <p className="center muted">Aucun produit pour l’instant. Scanne ton premier ✨</p>}
-      {state.products.map((p) => {
-        const linked = state.tasks.filter((t) => t.productId === p.id)
-        return (
-          <section key={p.id} className="card product">
-            {p.image ? <img className="thumb" src={p.image} alt="" /> : <div className="thumb ph">🧴</div>}
-            <div className="grow">
-              <b>{p.name}</b>
-              <small>{p.brand || 'Marque inconnue'}</small>
-              {linked.length > 0
-                ? <small className="ok">Dans ta routine ({linked.map((t) => (t.slot === 'morning' ? 'matin' : 'soir')).join(', ')})</small>
-                : (
-                  <div className="row tight">
-                    <button className="ghost sm" onClick={() => addToRoutine(p, 'morning')}>+ matin</button>
-                    <button className="ghost sm" onClick={() => addToRoutine(p, 'evening')}>+ soir</button>
-                  </div>
-                )}
-            </div>
-            <button className="x" aria-label="Supprimer" onClick={() => update((s) => ({ ...s, products: s.products.filter((x) => x.id !== p.id), tasks: s.tasks.filter((t) => t.productId !== p.id) }))}>×</button>
-          </section>
-        )
-      })}
+      {state.products.map((p) => <ProductCard key={p.id} p={p} open={openId === p.id} onToggle={() => setOpenId(openId === p.id ? null : p.id)} />)}
 
       {scanning && <Scanner onCode={handleCode} onClose={() => setScanning(false)} />}
     </>

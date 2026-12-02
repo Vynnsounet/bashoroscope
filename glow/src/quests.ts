@@ -1,4 +1,4 @@
-import { addDays, dayStats, diffDays, slotComplete, today, weekStart } from './game'
+import { addDays, baseId, dayStats, diffDays, slotComplete, today, weekStart } from './game'
 import type { State } from './types'
 
 export interface Quest {
@@ -14,7 +14,7 @@ export interface Quest {
 interface Def { key: string; emoji: string; title: string; target: number; reward: number; calc: (s: State, days: string[]) => number }
 
 const countCat = (s: State, days: string[], cat: string) =>
-  days.reduce((n, d) => n + (s.log[d] ?? []).filter((id) => s.tasks.find((t) => t.id === id)?.category === cat).length, 0)
+  days.reduce((n, d) => n + (s.log[d] ?? []).filter((k) => s.tasks.find((t) => t.id === baseId(k))?.category === cat).length, 0)
 
 const POOL: Def[] = [
   { key: 'evenings', emoji: '🌙', title: 'Routine du soir complète', target: 5, reward: 50, calc: (s, d) => d.filter((x) => slotComplete(s, x, 'evening')).length },

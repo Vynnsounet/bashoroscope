@@ -1,5 +1,5 @@
 export type Category = 'skin' | 'teeth' | 'shower' | 'hair'
-export type Slot = 'morning' | 'evening' | 'any'
+export type Slot = 'morning' | 'noon' | 'evening' | 'any'
 
 export interface Product {
   id: string
@@ -8,6 +8,8 @@ export interface Product {
   barcode?: string
   image?: string
   ingredients?: string
+  /** problématiques de peau ciblées par ce produit */
+  concerns?: string[]
 }
 
 export interface Task {
@@ -15,9 +17,12 @@ export interface Task {
   label: string
   emoji: string
   category: Category
-  slot: Slot
-  /** 1 = tous les jours, 2 = tous les 2 jours, 7 = chaque semaine... */
+  /** moments de la journée : plusieurs = plusieurs fois par jour */
+  slots: Slot[]
+  /** 1 = tous les jours, 2 = tous les 2 jours, 7 = chaque semaine... (ignoré si `weekdays` est défini) */
   everyDays: number
+  /** jours précis de la semaine (0 = dimanche … 6 = samedi) */
+  weekdays?: number[]
   productId?: string
 }
 
@@ -44,6 +49,8 @@ export interface Profile {
   mascotName: string
   skinType: string
   goals: string[]
+  /** problématiques de peau (plusieurs possibles) */
+  concerns: string[]
   cycleTracking: boolean
   onboarded: boolean
 }

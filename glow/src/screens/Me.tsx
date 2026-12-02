@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { initialState, normalize, uid, useGlow } from '../store'
-import { CATEGORY_LABEL, levelFor, streak, totalXp, today } from '../game'
+import { CATEGORY_LABEL, describeFreq, levelFor, streak, totalXp, today } from '../game'
 import { Mascot } from '../Mascot'
-import { GOALS, SKIN_TYPES } from '../rewards'
+import { CONCERNS, GOALS, SKIN_TYPES } from '../rewards'
+import { ChipSelect, FrequencyPicker, type Freq } from '../ui'
 import { Reminders } from './Reminders'
 import { download } from '../reminders'
-import type { Category, Slot, State } from '../types'
+import type { Category, State, Task } from '../types'
 
 export function Me({ replace }: { replace: (s: State) => void }) {
   const { state, update } = useGlow()
@@ -15,12 +16,13 @@ export function Me({ replace }: { replace: (s: State) => void }) {
   const setP = (patch: Partial<State['profile']>) => update((s) => ({ ...s, profile: { ...s.profile, ...patch } }))
   const [label, setLabel] = useState('')
   const [cat, setCat] = useState<Category>('skin')
-  const [slot, setSlot] = useState<Slot>('morning')
-  const [every, setEvery] = useState(1)
+  const [freq, setFreq] = useState<Freq>({ slots: ['morning'], everyDays: 1 })
+  const [editId, setEditId] = useState<string | null>(null)
+  const patchTask = (id: string, patch: Partial<Task>) => update((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }))
 
   const add = () => {
     if (!label.trim()) return
-    update((s) => ({ ...s, tasks: [...s.tasks, { id: uid(), label: label.trim(), emoji: { skin: '🧴', teeth: '🪥', shower: '🚿', hair: '💆' }[cat], category: cat, slot: cat === 'shower' || cat === 'hair' ? 'any' : slot, everyDays: every }] }))
+    update((s) => ({ ...s, tasks: [...s.tasks, { id: uid(), label: label.trim(), emoji: { skin: '🧴', teeth: '🪥', shower: '🚿', hair: '💆' }[cat], category: cat, ...freq }] }))
     setLabel('')
   }
 
@@ -52,6 +54,8 @@ export function Me({ replace }: { replace: (s: State) => void }) {
         <div className="tagrow">
           {SKIN_TYPES.map((t) => <button key={t} className={`tag ${p.skinType === t ? 'on' : ''}`} onClick={() => setP({ skinType: p.skinType === t ? '' : t })}>{t}</button>)}
         </div>
+        <p className="lbl">Mes problématiques de peau <small>(plusieurs possibles)</small></p>
+        <ChipSelect options={CONCERNS} value={p.concerns} onChange={(v) => setP({ concerns: v })} custom="Autre problématique…" />
         <p className="lbl">Objectifs</p>
         <div className="tagrow">
           {GOALS.map((g) => <button key={g} className={`tag ${p.goals.includes(g) ? 'on' : ''}`} onClick={() => setP({ goals: p.goals.includes(g) ? p.goals.filter((x) => x !== g) : [...p.goals, g] })}>{g}</button>)}
@@ -84,35 +88,31 @@ export function Me({ replace }: { replace: (s: State) => void }) {
         <h2>Ma routine</h2>
         <ul className="journal">
           {state.tasks.map((t) => (
-            <li key={t.id}>
-              <span className="big">{t.emoji}</span>
-              <span className="grow">
-                <b>{t.label}</b>
-                <small>{CATEGORY_LABEL[t.category]} · {t.slot === 'morning' ? 'matin' : t.slot === 'evening' ? 'soir' : 'journée'}{t.everyDays > 1 ? ` · tous les ${t.everyDays} j` : ''}</small>
-              </span>
-              <button className="x" aria-label="Supprimer" onClick={() => update((s) => ({ ...s, tasks: s.tasks.filter((x) => x.id !== t.id) }))}>×</button>
+            <li key={t.id} className="taskedit">
+              <div className="row nowrap">
+                <span className="big">{t.emoji}</span>
+                <span className="grow">
+                  <b>{t.label}</b>
+                  <small>{CATEGORY_LABEL[t.category]} · {describeFreq(t)}</small>
+                </span>
+                <button className="x" aria-label="Modifier" onClick={() => setEditId(editId === t.id ? null : t.id)}>✏️</button>
+                <button className="x" aria-label="Supprimer" onClick={() => update((s) => ({ ...s, tasks: s.tasks.filter((x) => x.id !== t.id) }))}>×</button>
+              </div>
+              {editId === t.id && (
+                <div className="editpanel">
+                  <input value={t.label} onChange={(e) => patchTask(t.id, { label: e.target.value })} aria-label="Nom du soin" />
+                  <FrequencyPicker value={t} onChange={(f) => patchTask(t.id, f)} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
         <h3>Ajouter un soin</h3>
         <input placeholder="Ex : Masque en tissu" value={label} onChange={(e) => setLabel(e.target.value)} />
-        <div className="row">
-          <select value={cat} onChange={(e) => setCat(e.target.value as Category)}>
-            {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
-          </select>
-          {(cat === 'skin' || cat === 'teeth') && (
-            <select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
-              <option value="morning">Matin</option>
-              <option value="evening">Soir</option>
-            </select>
-          )}
-          <select value={every} onChange={(e) => setEvery(Number(e.target.value))}>
-            <option value={1}>Chaque jour</option>
-            <option value={2}>Tous les 2 j</option>
-            <option value={3}>Tous les 3 j</option>
-            <option value={7}>Chaque semaine</option>
-          </select>
-        </div>
+        <select value={cat} onChange={(e) => { const c = e.target.value as Category; setCat(c); if (c === 'shower' || c === 'hair') setFreq({ ...freq, slots: ['any'] }) }}>
+          {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
+        </select>
+        <FrequencyPicker value={freq} onChange={setFreq} />
         <button className="primary" disabled={!label.trim()} onClick={add}>Ajouter</button>
       </section>
 

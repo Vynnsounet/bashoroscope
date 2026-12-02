@@ -196,3 +196,21 @@ form.row input { margin-top: 0; }
 form.row .ghost { margin-top: 0; }
 .card .journal .ghost { width: auto; flex: none; margin-top: 0; }
 .journal li .grow { min-width: 0; }
+
+/* ---------- Rythmes & problématiques ---------- */
+.freq .dayrow { margin-top: 8px; }
+.freq-sum { background: var(--accent-soft); border-radius: 12px; padding: 8px 12px; font-weight: 800; font-size: 13px; margin: 12px 0 0; }
+.row.nowrap { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
+.row.nowrap > * { flex: initial; }
+.row.nowrap .grow { flex: 1; }
+.journal li.taskedit { display: block; }
+.editpanel { margin: 10px 0 4px; padding: 12px; background: var(--bg); border-radius: 16px; border: 2px solid var(--line); }
+.editpanel input { margin-top: 0; }
+.concern-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.mini { background: var(--accent-soft); border-radius: 99px; padding: 2px 9px; font-size: 11px; font-weight: 800; }
+.trend { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.trend:last-of-type { border-bottom: 0; }
+.trend .up { color: #d4553f; } .trend .down { color: var(--sage-d); }
+.productcard .product { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.productcard > .ghost { margin-top: 0; }
+.productcard .editpanel { margin-top: 12px; }

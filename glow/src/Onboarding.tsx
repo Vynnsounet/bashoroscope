@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useGlow } from './store'
-import { GOALS, SKIN_TYPES } from './rewards'
+import { CONCERNS, GOALS, SKIN_TYPES } from './rewards'
+import { ChipSelect } from './ui'
 import { Mascot } from './Mascot'
 
 export function Onboarding() {
@@ -9,12 +10,13 @@ export function Onboarding() {
   const [mascotName, setMascotName] = useState('Mochi')
   const [skinType, setSkinType] = useState('')
   const [goals, setGoals] = useState<string[]>([])
+  const [concerns, setConcerns] = useState<string[]>([])
   const [cycle, setCycle] = useState(false)
 
   const finish = (skip = false) =>
     update((s) => ({
       ...s,
-      profile: skip ? { ...s.profile, onboarded: true } : { ...s.profile, name: name.trim(), mascotName: mascotName.trim() || 'Mochi', skinType, goals, cycleTracking: cycle, onboarded: true },
+      profile: skip ? { ...s.profile, onboarded: true } : { ...s.profile, name: name.trim(), mascotName: mascotName.trim() || 'Mochi', skinType, goals, concerns, cycleTracking: cycle, onboarded: true },
     }))
 
   return (
@@ -31,6 +33,9 @@ export function Onboarding() {
         <div className="tagrow">
           {SKIN_TYPES.map((t) => <button key={t} className={`tag ${skinType === t ? 'on' : ''}`} onClick={() => setSkinType(skinType === t ? '' : t)}>{t}</button>)}
         </div>
+
+        <p className="lbl">Tes problématiques de peau <small>(plusieurs possibles)</small></p>
+        <ChipSelect options={CONCERNS} value={concerns} onChange={setConcerns} custom="Autre problématique…" />
 
         <p className="lbl">Tes objectifs</p>
         <div className="tagrow">

@@ -1,4 +1,4 @@
-import { addDays, dueTasks } from './game'
+import { addDays, dueOccurrences, isOccDone } from './game'
 import { PHASES, cycleInfo, type Phase } from './cycle'
 import type { State } from './types'
 
@@ -21,10 +21,9 @@ export function insights(state: State): { items: Insight[]; entries: number } {
   // 1. Routine skincare complète vs non
   const withR: number[] = [], withoutR: number[] = []
   for (const e of all) {
-    const due = dueTasks(state, e.date).filter((t) => t.category === 'skin')
+    const due = dueOccurrences(state, e.date).filter((o) => o.task.category === 'skin')
     if (!due.length) continue
-    const done = state.log[e.date] ?? []
-    ;(due.every((t) => done.includes(t.id)) ? withR : withoutR).push(e.score)
+    ;(due.every((o) => isOccDone(state, e.date, o)) ? withR : withoutR).push(e.score)
   }
   if (withR.length >= 2 && withoutR.length >= 2)
     items.push({ emoji: '🧴', text: `Routine skincare complète : peau à ${f(avg(withR))}/5, sinon ${f(avg(withoutR))}/5.` })

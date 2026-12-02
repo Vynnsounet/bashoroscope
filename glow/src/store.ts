@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import type { State, Task } from './types'
+import type { Slot, State, Task } from './types'
 import { today } from './game'
 
 const KEY = 'glow-v1'
 
-const T = (id: string, label: string, emoji: string, category: Task['category'], slot: Task['slot'], everyDays = 1): Task => ({
-  id, label, emoji, category, slot, everyDays,
+const T = (id: string, label: string, emoji: string, category: Task['category'], slot: Slot, everyDays = 1): Task => ({
+  id, label, emoji, category, slots: [slot], everyDays,
 })
 
 export const defaultTasks = (): Task[] => [
@@ -30,7 +30,7 @@ export const initialState = (): State => ({
   log: {},
   skin: {},
   scans: 0,
-  profile: { name: '', mascotName: 'Mochi', skinType: '', goals: [], cycleTracking: false, onboarded: false },
+  profile: { name: '', mascotName: 'Mochi', skinType: '', goals: [], concerns: [], cycleTracking: false, onboarded: false },
   settings: { theme: 'auto', palette: 'peach', equipped: { head: 'none', face: 'none', fx: 'none' } },
   reminders: [],
   cycle: { starts: [], length: 28, period: 5 },
@@ -42,9 +42,16 @@ export const initialState = (): State => ({
 export function normalize(p: Partial<State> | null | undefined): State {
   const b = initialState()
   if (!p || typeof p !== 'object') return b
+  // anciennes données : `slot` (un seul moment) devient `slots`
+  const tasks = ((p.tasks ?? b.tasks) as (Task & { slot?: Slot })[]).map(({ slot, ...t }) => ({
+    ...t,
+    slots: Array.isArray(t.slots) && t.slots.length ? t.slots : [slot ?? 'any'],
+    everyDays: t.everyDays ?? 1,
+  }))
   return {
     ...b,
     ...p,
+    tasks,
     profile: { ...b.profile, ...p.profile },
     settings: { ...b.settings, ...p.settings, equipped: { ...b.settings.equipped, ...p.settings?.equipped } },
     cycle: { ...b.cycle, ...p.cycle },
