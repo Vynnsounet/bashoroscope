@@ -189,3 +189,10 @@ label input { margin-top: 4px; }
 .row .ghost { width: auto; margin-top: 10px; }
 .card .quest .ghost { width: auto; flex: none; margin-top: 0; }
 .quest .grow { min-width: 0; }
+.thumb.sm { width: 48px; height: 48px; border-radius: 12px; flex: none; font-size: 22px; }
+.card .row .ghost { width: auto; margin-top: 10px; }
+form.row { margin-top: 10px; }
+form.row input { margin-top: 0; }
+form.row .ghost { margin-top: 0; }
+.card .journal .ghost { width: auto; flex: none; margin-top: 0; }
+.journal li .grow { min-width: 0; }
