@@ -41,6 +41,17 @@ export function dayStats(state: State, date: string) {
   return { due: due.length, done, ratio: due.length ? done / due.length : 0, complete: due.length > 0 && done === due.length }
 }
 
+/** Lundi de la semaine contenant `date`. */
+export function weekStart(date: string): string {
+  const dow = (parse(date).getDay() + 6) % 7
+  return addDays(date, -dow)
+}
+
+export function slotComplete(state: State, date: string, slot: 'morning' | 'evening'): boolean {
+  const due = dueTasks(state, date).filter((t) => t.slot === slot)
+  return due.length > 0 && due.every((t) => state.log[date]?.includes(t.id))
+}
+
 const dayXp = (state: State, date: string) => {
   const s = dayStats(state, date)
   return s.done * 10 + (s.complete ? 20 : 0) + (state.skin[date] ? 5 : 0)
@@ -49,7 +60,9 @@ const dayXp = (state: State, date: string) => {
 export function totalXp(state: State): number {
   let xp = 0
   for (let d = state.start; d <= today(); d = addDays(d, 1)) xp += dayXp(state, d)
-  return xp + state.scans * 15
+  const photoWeeks = new Set(state.photos.map((p) => weekStart(p.date)))
+  const quests = Object.values(state.claimed).reduce((a, b) => a + b, 0)
+  return xp + state.scans * 15 + photoWeeks.size * 20 + quests
 }
 
 /** Niveau n atteint à 60·(n−1)² xp */
@@ -106,10 +119,14 @@ export function badges(state: State): Badge[] {
     { id: 'teeth', emoji: '🦷', name: 'Sourire éclatant', desc: '30 brossages', got: countDone(state, 'teeth') >= 30 },
     { id: 'skin', emoji: '🧴', name: 'Peau chouchoutée', desc: '30 soins skincare', got: countDone(state, 'skin') >= 30 },
     { id: 'shower', emoji: '🫧', name: 'Bulle de fraîcheur', desc: '15 douches', got: countDone(state, 'shower') >= 15 },
+    { id: 'photo', emoji: '📸', name: 'Souvenirs de peau', desc: '3 photos de suivi', got: state.photos.length >= 3 },
+    { id: 'stress', emoji: '🧘', name: 'À l’écoute de moi', desc: '7 suivis de stress', got: Object.values(state.skin).filter((e) => e.stress).length >= 7 },
+    { id: 'quest', emoji: '🎯', name: 'Chasseuse de quêtes', desc: '3 quêtes réclamées', got: Object.keys(state.claimed).length >= 3 },
     { id: 'check', emoji: '📓', name: 'Journal de peau', desc: '7 check-ins', got: skinChecks >= 7 },
     { id: 'scan', emoji: '📷', name: 'Détective produits', desc: 'Scanner 3 produits', got: state.scans >= 3 },
   ]
 }
 
 export const MOODS = ['😣', '😕', '😐', '🙂', '🤩']
+export const STRESS = ['😌', '🙂', '😐', '😟', '😫']
 export const SKIN_TAGS = ['Boutons', 'Rougeurs', 'Sécheresse', 'Brillance', 'Irritation', 'Éclat', 'Douce', 'Tiraillements']

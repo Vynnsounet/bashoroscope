@@ -30,12 +30,34 @@ export const initialState = (): State => ({
   log: {},
   skin: {},
   scans: 0,
+  profile: { name: '', mascotName: 'Mochi', skinType: '', goals: [], cycleTracking: false, onboarded: false },
+  settings: { theme: 'auto', palette: 'peach', equipped: { head: 'none', face: 'none', fx: 'none' } },
+  reminders: [],
+  cycle: { starts: [], length: 28, period: 5 },
+  photos: [],
+  claimed: {},
 })
+
+/** Fusionne des données sauvegardées (éventuellement anciennes) avec les valeurs par défaut. */
+export function normalize(p: Partial<State> | null | undefined): State {
+  const b = initialState()
+  if (!p || typeof p !== 'object') return b
+  return {
+    ...b,
+    ...p,
+    profile: { ...b.profile, ...p.profile },
+    settings: { ...b.settings, ...p.settings, equipped: { ...b.settings.equipped, ...p.settings?.equipped } },
+    cycle: { ...b.cycle, ...p.cycle },
+    reminders: p.reminders ?? [],
+    photos: p.photos ?? [],
+    claimed: p.claimed ?? {},
+  }
+}
 
 function load(): State {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...initialState(), ...JSON.parse(raw) }
+    if (raw) return normalize(JSON.parse(raw))
   } catch { /* stockage indisponible */ }
   return initialState()
 }
@@ -49,7 +71,7 @@ export function useStoreProvider() {
   useEffect(() => {
     try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
   }, [state])
-  return { state, update: ((fn) => set(fn)) as Update }
+  return { state, update: ((fn) => set(fn)) as Update, replace: (s: State) => set(s) }
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 9)

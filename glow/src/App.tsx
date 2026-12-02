@@ -1,27 +1,54 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Ctx, useStoreProvider } from './store'
 import { Today } from './screens/Today'
 import { Skin } from './screens/Skin'
 import { Products } from './screens/Products'
+import { Rewards } from './screens/Rewards'
 import { Me } from './screens/Me'
+import { Onboarding } from './Onboarding'
+import { useReminderScheduler } from './reminders'
 
 const TABS = [
   { id: 'today', label: 'Aujourd’hui', icon: '🌷' },
-  { id: 'skin', label: 'Ma peau', icon: '🫧' },
+  { id: 'skin', label: 'Peau', icon: '🫧' },
   { id: 'products', label: 'Produits', icon: '🧴' },
-  { id: 'me', label: 'Moi', icon: '🏆' },
+  { id: 'rewards', label: 'Récompenses', icon: '🏆' },
+  { id: 'me', label: 'Moi', icon: '👤' },
 ] as const
 
 export function App() {
-  const store = useStoreProvider()
+  const { state, update, replace } = useStoreProvider()
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('today')
+  const [toastMsg, setToastMsg] = useState('')
+
+  useReminderScheduler(state)
+
+  // Thème clair/sombre + palette
+  useEffect(() => {
+    const el = document.documentElement
+    if (state.settings.theme === 'auto') el.removeAttribute('data-theme')
+    else el.dataset.theme = state.settings.theme
+    el.dataset.palette = state.settings.palette
+    const dark = state.settings.theme === 'dark' || (state.settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#2a2220' : '#fff4ea')
+  }, [state.settings.theme, state.settings.palette])
+
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>
+    const on = (e: Event) => { setToastMsg((e as CustomEvent<string>).detail); clearTimeout(t); t = setTimeout(() => setToastMsg(''), 6000) }
+    window.addEventListener('glow-toast', on)
+    return () => window.removeEventListener('glow-toast', on)
+  }, [])
+
   return (
-    <Ctx.Provider value={store}>
+    <Ctx.Provider value={{ state, update }}>
+      {toastMsg && <div className="toast" onClick={() => setToastMsg('')}>🔔 {toastMsg}</div>}
       <main className="page">
         {tab === 'today' && <Today />}
         {tab === 'skin' && <Skin />}
         {tab === 'products' && <Products />}
-        {tab === 'me' && <Me />}
+        {tab === 'rewards' && <Rewards />}
+        {tab === 'me' && <Me replace={replace} />}
       </main>
       <nav className="tabbar">
         {TABS.map((t) => (
@@ -31,6 +58,7 @@ export function App() {
           </button>
         ))}
       </nav>
+      {!state.profile.onboarded && <Onboarding />}
     </Ctx.Provider>
   )
 }

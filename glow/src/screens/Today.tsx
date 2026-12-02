@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { useGlow } from '../store'
-import { CATEGORY_LABEL, dayStats, dueTasks, levelFloor, levelFor, streak, today, totalXp } from '../game'
+import { CATEGORY_LABEL, addDays, dayStats, dueTasks, levelFloor, levelFor, streak, today, totalXp } from '../game'
 import { Mascot, type Mood } from '../Mascot'
+import { PHASES, cycleInfo } from '../cycle'
+import { toast } from '../reminders'
+import { weeklyQuests } from '../quests'
 import type { Slot, Task } from '../types'
 
 const SLOTS: { slot: Slot; title: string }[] = [
@@ -18,6 +21,12 @@ function message(ratio: number, due: number, st: number) {
   return st > 2 ? `Ta série de ${st} jours compte sur toi 🔥` : 'Coucou ! On prend soin de nous aujourd’hui ? 🌷'
 }
 
+const COMEBACK = [
+  'Pas de pression 🤍 Un petit soin suffit pour repartir : commence par les dents ou la douche.',
+  'Les pauses font partie du chemin 🌿 Aujourd’hui, un seul geste et c’est déjà gagné.',
+  'Content·e de te revoir 🌷 On repart tout doucement, sans rien rattraper.',
+]
+
 export function Today() {
   const { state, update } = useGlow()
   const [pops, setPops] = useState<{ id: string; k: number }[]>([])
@@ -31,6 +40,16 @@ export function Today() {
   const hi = levelFloor(lvl + 1)
   const st = streak(state)
   const mood: Mood = stats.complete ? 'sparkle' : stats.ratio > 0 ? 'happy' : 'sleepy'
+  const mascot = state.profile.mascotName || 'Mochi'
+  const cyc = state.profile.cycleTracking ? cycleInfo(state.cycle, date) : null
+  const quests = weeklyQuests(state)
+  const claimable = quests.filter((q) => q.progress >= q.target && !q.claimed).length
+
+  // Retour après une pause : message doux, jamais culpabilisant
+  const yesterday = dayStats(state, addDays(date, -1))
+  const hadActivity = Object.values(state.log).some((l) => l.length > 0)
+  const comeback = hadActivity && st === 0 && stats.done === 0 && date > state.start && !(yesterday.done > 0 && yesterday.ratio >= 0.5)
+  const hint = COMEBACK[new Date().getDate() % COMEBACK.length]
 
   const toggle = (t: Task) => {
     const on = done.includes(t.id)
@@ -43,10 +62,12 @@ export function Today() {
       setPops((p) => [...p, { id: t.id, k }])
       setTimeout(() => setPops((p) => p.filter((x) => x.k !== k)), 900)
       navigator.vibrate?.(15)
+      if (due.length > 0 && done.length + 1 === due.length) toast(`Journée parfaite ! +20 XP bonus 🎉`)
     }
   }
 
   const dateLabel = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const name = state.profile.name
 
   return (
     <>
@@ -54,7 +75,8 @@ export function Today() {
         <div className="hero-top">
           <div>
             <p className="muted cap">{dateLabel}</p>
-            <h1>Bonjour 🌸</h1>
+            <h1>Bonjour{name ? ` ${name}` : ''} 🌸</h1>
+            {cyc && <p className="muted small">{PHASES[cyc.phase].emoji} {PHASES[cyc.phase].label} · jour {cyc.day}</p>}
           </div>
           <div className="chips">
             <span className="chip fire">🔥 {st}</span>
@@ -62,12 +84,19 @@ export function Today() {
           </div>
         </div>
         <div className="hero-body">
-          <Mascot mood={mood} level={lvl} />
-          <div className="bubble">{message(stats.ratio, due.length, st)}</div>
+          <Mascot mood={mood} outfit={state.settings.equipped} />
+          <div className="bubble">
+            <small className="who">{mascot}</small>
+            {comeback ? hint : message(stats.ratio, due.length, st)}
+          </div>
         </div>
         <div className="bar" aria-label="XP"><i style={{ width: `${((xp - lo) / (hi - lo)) * 100}%` }} /></div>
         <p className="muted small">{xp - lo} / {hi - lo} XP vers le niveau {lvl + 1}</p>
       </header>
+
+      {claimable > 0 && (
+        <p className="notice">🎯 {claimable} quête{claimable > 1 ? 's' : ''} à réclamer dans l’onglet Récompenses !</p>
+      )}
 
       {SLOTS.map(({ slot, title }) => {
         const list = due.filter((t) => t.slot === slot)
