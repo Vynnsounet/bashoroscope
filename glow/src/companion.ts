@@ -191,6 +191,7 @@ export function doingFor(category: Category, step?: string): Doing {
 
 const BY_STEP: Record<string, string[]> = {
   cleanser: ['Fraîcheur, fraîcheur ! Ta peau respire 🫧', 'Un visage tout propre, j’adore 💦'],
+  makeup: ['Démaquillée en douceur, ta peau respire 🫧'],
   toner: ['Tout doux, tout frais 🌿'],
   serum: ['Les petits actifs vont faire des merveilles ✨'],
   moisturizer: ['Hydratée comme un petit nuage ☁️', 'Mmh, la crème… on se sent câliné·e 🤍'],

@@ -4,7 +4,8 @@ export interface Step { id: string; label: string; emoji: string; category: Cate
 
 /** Étapes d'une routine. Un produit ou un soin appartient à une étape : c'est ce qui évite les doublons. */
 export const STEPS: Step[] = [
-  { id: 'cleanser', label: 'Nettoyant / démaquillant', emoji: '🧼', category: 'skin' },
+  { id: 'makeup', label: 'Démaquillant', emoji: '🫧', category: 'skin' },
+  { id: 'cleanser', label: 'Nettoyant visage', emoji: '🧼', category: 'skin' },
   { id: 'toner', label: 'Tonique / lotion', emoji: '💧', category: 'skin' },
   { id: 'exfoliant', label: 'Exfoliant / peeling', emoji: '🌿', category: 'skin' },
   { id: 'serum', label: 'Sérum / traitement', emoji: '✨', category: 'skin' },
@@ -60,7 +61,8 @@ const STEP_RULES: [RegExp, string][] = [
   [/tonique|toner|lotion tonique|essence/, 'toner'],
   [/moisturi|creme hydratante|gel-creme|hydratant visage/, 'moisturizer'],
   [/serum|ampoule|booster|concentrate|niacinamide|retinol|vitamin|vitamine c|hyaluron|huile prodigieuse|effaclar duo|azelaic|caffeine|arbutin/, 'serum'],
-  [/nettoyant|cleanser|cleansing|demaquill|micellaire|micellar|gel moussant|moussant|schuimend|reinig|limpiador|lavante|mousse|huile nettoyante|sensibio|sebium h2o|take the day off|cleansing balm/, 'cleanser'],
+  [/demaquill|sensibio|sebium h2o|micellaire|micellar|make-?up remover|makeup remover|remover|huile nettoyante|cleansing (oil|balm|water)|take the day off|desmaquill|abschmink/, 'makeup'],
+  [/nettoyant|cleanser|cleansing|gel moussant|moussant|schuimend|reinig|limpiador|lavante|mousse/, 'cleanser'],
   [/masque|mask|sleeping/, 'facemask'],
   [/creme|baume|lotion|hydrat|cream|cicaplast|cicalfate|lait/, 'moisturizer'],
 ]

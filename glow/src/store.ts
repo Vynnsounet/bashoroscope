@@ -13,7 +13,7 @@ export const defaultTasks = (): Task[] => [
   T('s-am-clean', 'Nettoyant visage', '🧼', 'skin', 'morning'),
   T('s-am-cream', 'Crème hydratante', '🧴', 'skin', 'morning'),
   T('s-am-spf', 'Protection solaire', '☀️', 'skin', 'morning'),
-  T('s-pm-clean', 'Démaquiller / nettoyer', '🫧', 'skin', 'evening'),
+  T('s-pm-clean', 'Nettoyant du soir', '🫧', 'skin', 'evening'),
   T('s-pm-serum', 'Sérum', '✨', 'skin', 'evening'),
   T('s-pm-cream', 'Crème de nuit', '🌙', 'skin', 'evening'),
   T('t-am', 'Brossage des dents', '🪥', 'teeth', 'morning'),
@@ -44,6 +44,11 @@ export const initialState = (): State => ({
 })
 
 /** Fusionne des données sauvegardées (éventuellement anciennes) avec les valeurs par défaut. */
+/** « Nettoyant » et « démaquillant » sont deux étapes distinctes : reclasse les anciens soins/produits évidents. */
+const MAKEUP = /demaquill|micellaire|micellar|make-?up remover|makeup remover/
+const reStep = (step: string | undefined, id: string, ...texts: string[]) =>
+  step === 'cleanser' && !(id in DEFAULT_TASK_STEPS) && MAKEUP.test(texts.join(' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')) ? 'makeup' : step
+
 export function normalize(p: Partial<State> | null | undefined): State {
   const b = initialState()
   if (!p || typeof p !== 'object') return b
@@ -52,7 +57,7 @@ export function normalize(p: Partial<State> | null | undefined): State {
     ...t,
     slots: Array.isArray(t.slots) && t.slots.length ? t.slots : [slot ?? 'any'],
     everyDays: t.everyDays ?? 1,
-    step: t.step ?? DEFAULT_TASK_STEPS[t.id],
+    step: reStep(t.step ?? DEFAULT_TASK_STEPS[t.id], t.id, t.label),
   }))
   return {
     ...b,
@@ -61,6 +66,7 @@ export function normalize(p: Partial<State> | null | undefined): State {
     profile: { ...b.profile, ...p.profile },
     settings: { ...b.settings, ...p.settings, equipped: { ...b.settings.equipped, ...p.settings?.equipped } },
     cycle: { ...b.cycle, ...p.cycle },
+    products: (p.products ?? b.products).map((x) => ({ ...x, step: reStep(x.step, x.id, x.name, x.brand) })),
     reminders: p.reminders ?? [],
     photos: p.photos ?? [],
     claimed: p.claimed ?? {},
