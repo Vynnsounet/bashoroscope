@@ -3,7 +3,7 @@ import { useGlow } from '../store'
 import { CATEGORY_LABEL, addDays, completeDays, streak, today } from '../game'
 import { insights } from '../analysis'
 import { PhotoImg } from './Photos'
-import { ASPECTS, aspectById, byDate, changeTotals, overview, previousPhoto, verdict } from '../stats'
+import { ASPECTS, aspectById, byDate, changeTotals, overview, previousPhoto, verdict, zoneById, zoneTotals } from '../stats'
 
 const RANGES = [['7 j', 7], ['30 j', 30], ['90 j', 90], ['Tout', null]] as const
 const pct = (r: number) => `${Math.round(r * 100)} %`
@@ -16,6 +16,7 @@ export function Stats() {
   const totals = changeTotals(state.photos, since)
   const photosAsc = [...state.photos].sort(byDate)
   const compared = photosAsc.filter((p) => verdict(p) && previousPhoto(state.photos, p.id) && p.date >= since)
+  const zt = zoneTotals(state.photos, since)
   const ins = insights(state)
   const maxScore = 5
   const pts = o.skinSeries
@@ -124,6 +125,19 @@ export function Stats() {
           </>
         )}
       </section>
+
+      {zt.length > 0 && (
+        <section className="card">
+          <h2>Zones du visage 🧑</h2>
+          <p className="muted small">D’après les descriptions de tes photos : où et quoi, sur la période.</p>
+          {zt.map((z) => (
+            <div key={z.zone} className="hbar" style={{ gridTemplateColumns: '120px 1fr' }}>
+              <span>{zoneById(z.zone)?.emoji} {zoneById(z.zone)?.label ?? z.zone}</span>
+              <span><small className="muted">{z.photos} photo{z.photos > 1 ? 's' : ''} · </small>{z.problems.map(([pr, n]) => `${pr} (${n})`).join(', ')}</span>
+            </div>
+          ))}
+        </section>
+      )}
 
       {ins.items.length > 0 && (
         <section className="card">

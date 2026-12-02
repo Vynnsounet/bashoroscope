@@ -99,7 +99,10 @@ export interface CycleData {
 }
 
 /** Changements notés par rapport à la photo précédente : aspect -> 1 (mieux) ou -1 (moins bien). */
-export interface PhotoMeta { id: string; date: string; changes?: Record<string, 1 | -1>; checked?: boolean }
+export interface PhotoMeta { id: string; date: string; changes?: Record<string, 1 | -1>; checked?: boolean
+  /** description : zone du visage -> problématiques visibles */
+  zones?: Record<string, string[]>
+  note?: string }
 
 export interface State {
   start: string

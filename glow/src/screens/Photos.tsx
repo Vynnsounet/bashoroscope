@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { photoDel, photoGet, photoPut, resizeImage } from '../idb'
 import { uid, useGlow } from '../store'
 import { today, diffDays } from '../game'
-import { ASPECTS, byDate, previousPhoto, verdict } from '../stats'
+import { ASPECTS, ZONES, ZONE_PROBLEMS, byDate, previousPhoto, verdict } from '../stats'
+import type { PhotoMeta } from '../types'
 
 export function PhotoImg({ id, className }: { id: string; className?: string }) {
   const [src, setSrc] = useState<string>()
@@ -34,10 +35,92 @@ function Compare({ before, after }: { before: string; after: string }) {
   )
 }
 
+
+/** Visionneuse plein écran : photo en grand + description par zone du visage. */
+function Viewer({ id, onClose, onSelect, selected }: { id: string; onClose: () => void; onSelect: (id: string) => void; selected: boolean }) {
+  const { state, update } = useGlow()
+  const asc = [...state.photos].sort(byDate)
+  const i = asc.findIndex((p) => p.id === id)
+  const [cur, setCur] = useState(id)
+  const [zoom, setZoom] = useState(false)
+  const [open, setOpen] = useState<string | null>(null)
+  const idx = asc.findIndex((p) => p.id === cur)
+  const photo = asc[idx]
+  const patch = (fn: (p: PhotoMeta) => PhotoMeta) => update((s) => ({ ...s, photos: s.photos.map((p) => (p.id === cur ? fn(p) : p)) }))
+  const toggle = (zone: string, problem: string) =>
+    patch((p) => {
+      const zones = { ...(p.zones ?? {}) }
+      const list = zones[zone] ?? []
+      const next = list.includes(problem) ? list.filter((x) => x !== problem) : [...list, problem]
+      if (next.length) zones[zone] = next
+      else delete zones[zone]
+      return { ...p, zones }
+    })
+  const go = (d: number) => { const n = asc[idx + d]; if (n) { setCur(n.id); setZoom(false); setOpen(null) } }
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1) }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  })
+  void i
+  if (!photo) return null
+  const total = Object.values(photo.zones ?? {}).reduce((a, l) => a + l.length, 0)
+
+  return (
+    <div className="viewer" role="dialog" aria-label="Photo en grand">
+      <div className="viewer-bar">
+        <button className="vbtn" onClick={() => go(-1)} disabled={idx <= 0} aria-label="Photo précédente">‹</button>
+        <b>{new Date(photo.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</b>
+        <button className="vbtn" onClick={() => go(1)} disabled={idx >= asc.length - 1} aria-label="Photo suivante">›</button>
+        <button className="vbtn close" onClick={onClose} aria-label="Fermer">×</button>
+      </div>
+      <div className={`viewer-img ${zoom ? 'zoom' : ''}`} onClick={() => setZoom(!zoom)}>
+        <PhotoImg id={photo.id} className="vimg" />
+      </div>
+      <p className="viewer-hint">{zoom ? 'Touche pour revenir' : 'Touche la photo pour zoomer'} · {idx + 1}/{asc.length}</p>
+      <div className="viewer-panel">
+        <h3>Description {total > 0 && <small>· {total} point{total > 1 ? 's' : ''} noté{total > 1 ? 's' : ''}</small>}</h3>
+        <p className="muted small">Choisis une zone du visage, puis coche ce que tu vois.</p>
+        {ZONES.map((z) => {
+          const list = photo.zones?.[z.id] ?? []
+          return (
+            <div key={z.id} className="zone">
+              <button className="zone-h" aria-expanded={open === z.id} onClick={() => setOpen(open === z.id ? null : z.id)}>
+                <span>{z.emoji} {z.label}</span>
+                <small>{list.length ? list.join(', ') : 'rien à signaler'}</small>
+                <span>{open === z.id ? '▾' : '▸'}</span>
+              </button>
+              {open === z.id && (
+                <div className="zone-b">
+                  {ZONE_PROBLEMS.map((pr) => (
+                    <label key={pr} className={`chk ${list.includes(pr) ? 'on' : ''}`}>
+                      <input type="checkbox" checked={list.includes(pr)} onChange={() => toggle(z.id, pr)} />
+                      {pr}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })}
+        <label>Note libre
+          <textarea rows={2} value={photo.note ?? ''} placeholder="Ex : nouveau produit essayé, règles en approche…" onChange={(e) => patch((p) => ({ ...p, note: e.target.value }))} />
+        </label>
+        <div className="row">
+          <button className={`ghost ${selected && cur === id ? 'on' : ''}`} onClick={() => onSelect(cur)}>⇄ Comparer</button>
+          <button className="ghost danger" onClick={() => { if (confirm('Supprimer cette photo ?')) { photoDel(cur); update((s) => ({ ...s, photos: s.photos.filter((x) => x.id !== cur) })); onClose() } }}>🗑 Supprimer</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function Photos() {
   const { state, update } = useGlow()
   const input = useRef<HTMLInputElement>(null)
   const [sel, setSel] = useState<string[]>([])
+  const [view, setView] = useState<string | null>(null)
+  const toggleSel = (id: string) => setSel((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c.slice(-1), id]))
   const [busy, setBusy] = useState(false)
   const sorted = [...state.photos].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
 
@@ -112,18 +195,19 @@ export function Photos() {
       {sorted.length > 0 ? (
         <section className="card">
           <h2>Mes photos</h2>
-          <p className="muted small">Par défaut, la dernière photo est comparée à la précédente. Touche deux photos pour en comparer d’autres.</p>
+          <p className="muted small">Par défaut, la dernière photo est comparée à la précédente. Touche une photo pour la voir en grand et la décrire ; le bouton ⇄ en sélectionne deux à comparer.</p>
           <div className="grid">
             {sorted.map((p) => (
-              <div key={p.id} className={`gcell ${sel.includes(p.id) ? 'sel' : ''}`} onClick={() => setSel((c) => (c.includes(p.id) ? c.filter((x) => x !== p.id) : [...c.slice(-1), p.id]))}>
+              <div key={p.id} className={`gcell ${sel.includes(p.id) ? 'sel' : ''}`} onClick={() => setView(p.id)} role="button" aria-label={`Voir la photo du ${p.date}`}>
                 <PhotoImg id={p.id} className="gimg" />
-                <small>{new Date(p.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</small>
-                <button className="x del" aria-label="Supprimer la photo" onClick={(e) => { e.stopPropagation(); if (confirm('Supprimer cette photo ?')) { photoDel(p.id); setSel((c) => c.filter((x) => x !== p.id)); update((s) => ({ ...s, photos: s.photos.filter((x) => x.id !== p.id) })) } }}>×</button>
+                <small>{new Date(p.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}{(p.zones && Object.keys(p.zones).length) || p.note ? ' 🏷️' : ''}</small>
+                <button className={`cmpbtn ${sel.includes(p.id) ? 'on' : ''}`} aria-label="Sélectionner pour comparer" aria-pressed={sel.includes(p.id)} onClick={(e) => { e.stopPropagation(); toggleSel(p.id) }}>⇄</button>
               </div>
             ))}
           </div>
         </section>
       ) : <p className="center muted">Ta première photo sera ton point de départ 🌱</p>}
+      {view && <Viewer id={view} onClose={() => setView(null)} onSelect={(id) => { toggleSel(id); setView(null) }} selected={false} />}
     </>
   )
 }

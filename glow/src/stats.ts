@@ -100,3 +100,35 @@ export function overview(state: State, nDays: number | null): Overview {
     topTags: [...tagCount.entries()].map(([tag, n]) => ({ tag, n })).sort((a, b) => b.n - a.n).slice(0, 5),
   }
 }
+
+/** Zones du visage décrites sur les photos. */
+export const ZONES: { id: string; label: string; emoji: string }[] = [
+  { id: 'front', label: 'Front', emoji: '🙂' },
+  { id: 'temples', label: 'Tempes', emoji: '👂' },
+  { id: 'eyes', label: 'Contour des yeux', emoji: '👁️' },
+  { id: 'nose', label: 'Nez', emoji: '👃' },
+  { id: 'cheekL', label: 'Joue gauche', emoji: '◀️' },
+  { id: 'cheekR', label: 'Joue droite', emoji: '▶️' },
+  { id: 'mouth', label: 'Contour de la bouche', emoji: '👄' },
+  { id: 'chin', label: 'Menton', emoji: '🔻' },
+  { id: 'jaw', label: 'Mâchoire', emoji: '🦴' },
+  { id: 'neck', label: 'Cou', emoji: '🧣' },
+]
+export const zoneById = (id: string) => ZONES.find((z) => z.id === id)
+export const ZONE_PROBLEMS = ['Boutons', 'Points noirs', 'Rougeurs', 'Sécheresse', 'Brillance', 'Taches', 'Pores dilatés', 'Irritation', 'Cicatrices', 'Cernes', 'Rides', 'Texture irrégulière']
+
+/** Nombre de photos où chaque zone présente un problème, et lesquels. */
+export function zoneTotals(photos: PhotoMeta[], since = ''): { zone: string; photos: number; problems: [string, number][] }[] {
+  const out = new Map<string, { zone: string; photos: number; problems: Map<string, number> }>()
+  for (const p of photos) {
+    if (p.date < since) continue
+    for (const [zone, list] of Object.entries(p.zones ?? {})) {
+      if (!list.length) continue
+      const e = out.get(zone) ?? { zone, photos: 0, problems: new Map() }
+      e.photos++
+      for (const pr of list) e.problems.set(pr, (e.problems.get(pr) ?? 0) + 1)
+      out.set(zone, e)
+    }
+  }
+  return [...out.values()].map((e) => ({ zone: e.zone, photos: e.photos, problems: [...e.problems.entries()].sort((a, b) => b[1] - a[1]) })).sort((a, b) => b.photos - a.photos)
+}
