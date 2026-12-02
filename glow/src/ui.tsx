@@ -29,6 +29,14 @@ export function ChipSelect({ options, value, onChange, custom }: { options: stri
 
 export type Freq = Pick<Task, 'slots' | 'everyDays' | 'weekdays'>
 
+const SLOT_PRESETS: { label: string; slots: Slot[] }[] = [
+  { label: '☀️ Matin', slots: ['morning'] },
+  { label: '🌙 Soir', slots: ['evening'] },
+  { label: '☀️🌙 Matin et soir', slots: ['morning', 'evening'] },
+  { label: 'Matin, midi et soir', slots: ['morning', 'noon', 'evening'] },
+  { label: 'Dans la journée', slots: ['any'] },
+]
+
 const RHYTHMS: { id: string; label: string; every: number }[] = [
   { id: '1', label: 'Tous les jours', every: 1 },
   { id: '2', label: 'Tous les 2 jours', every: 2 },
@@ -42,6 +50,9 @@ const WEEK = [1, 2, 3, 4, 5, 6, 0] // lundi → dimanche
 export function FrequencyPicker({ value, onChange }: { value: Freq; onChange: (v: Freq) => void }) {
   const { slots, everyDays, weekdays } = value
   const precise = !!weekdays?.length
+  const [other, setOther] = useState(false)
+  const sameSlots = (a: Slot[], b: Slot[]) => a.length === b.length && a.every((x, i) => x === b[i])
+  const matchesPreset = SLOT_PRESETS.some((p) => sameSlots(p.slots, slots))
 
   const toggleSlot = (s: Slot) => {
     let next: Slot[]
@@ -66,8 +77,14 @@ export function FrequencyPicker({ value, onChange }: { value: Freq; onChange: (v
     <div className="freq">
       <p className="lbl">À quel(s) moment(s) ?</p>
       <div className="tagrow">
-        {SLOT_ORDER.map((s) => <button key={s} type="button" className={`tag ${slots.includes(s) ? 'on' : ''}`} onClick={() => toggleSlot(s)}>{SLOT_LABEL[s]}</button>)}
+        {SLOT_PRESETS.map((p) => <button key={p.label} type="button" className={`tag ${sameSlots(p.slots, slots) ? 'on' : ''}`} onClick={() => { setOther(false); onChange({ ...value, slots: p.slots }) }}>{p.label}</button>)}
+        <button type="button" className={`tag ${other || !matchesPreset ? 'on' : ''}`} onClick={() => setOther(!other)}>Autre…</button>
       </div>
+      {(other || !matchesPreset) && (
+        <div className="tagrow">
+          {SLOT_ORDER.map((s) => <button key={s} type="button" className={`tag ${slots.includes(s) ? 'on' : ''}`} onClick={() => toggleSlot(s)}>{SLOT_LABEL[s]}</button>)}
+        </div>
+      )}
       <p className="lbl">À quel rythme ?</p>
       <div className="tagrow">
         {RHYTHMS.map((r) => (

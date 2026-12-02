@@ -214,3 +214,11 @@ form.row .ghost { margin-top: 0; }
 .productcard .product { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
 .productcard > .ghost { margin-top: 0; }
 .productcard .editpanel { margin-top: 12px; }
+
+/* ---------- Doublons & étapes ---------- */
+.dupe { background: color-mix(in srgb, #ffb347 22%, var(--card)); border: 2px solid #ffb347; border-radius: 16px; padding: 12px; margin-bottom: 10px; font-size: 13px; }
+.dupe p { margin: 6px 0; }
+.dupe .primary { margin-top: 8px; padding: 10px; }
+.dupe small { display: block; margin-top: 6px; }
+.check-row { display: flex; gap: 10px; align-items: flex-start; font-weight: 700; margin-top: 12px; }
+.check-row input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }

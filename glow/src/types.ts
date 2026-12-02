@@ -10,6 +10,9 @@ export interface Product {
   ingredients?: string
   /** problématiques de peau ciblées par ce produit */
   concerns?: string[]
+  category?: Category
+  /** étape de routine (voir steps.ts) */
+  step?: string
 }
 
 export interface Task {
@@ -24,6 +27,8 @@ export interface Task {
   /** jours précis de la semaine (0 = dimanche … 6 = samedi) */
   weekdays?: number[]
   productId?: string
+  /** étape de routine : sert à détecter les doublons */
+  step?: string
 }
 
 export interface SkinEntry {

@@ -4,6 +4,8 @@ import { CATEGORY_LABEL, describeFreq, levelFor, streak, totalXp, today } from '
 import { Mascot } from '../Mascot'
 import { CONCERNS, GOALS, SKIN_TYPES } from '../rewards'
 import { ChipSelect, FrequencyPicker, type Freq } from '../ui'
+import { patchTask as patchTaskIn } from '../routine'
+import { stepsFor, stepById } from '../steps'
 import { Reminders } from './Reminders'
 import { download } from '../reminders'
 import type { Category, State, Task } from '../types'
@@ -18,7 +20,7 @@ export function Me({ replace }: { replace: (s: State) => void }) {
   const [cat, setCat] = useState<Category>('skin')
   const [freq, setFreq] = useState<Freq>({ slots: ['morning'], everyDays: 1 })
   const [editId, setEditId] = useState<string | null>(null)
-  const patchTask = (id: string, patch: Partial<Task>) => update((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }))
+  const patchTask = (id: string, patch: Partial<Task>) => update((s) => patchTaskIn(s, id, patch))
 
   const add = () => {
     if (!label.trim()) return
@@ -93,7 +95,7 @@ export function Me({ replace }: { replace: (s: State) => void }) {
                 <span className="big">{t.emoji}</span>
                 <span className="grow">
                   <b>{t.label}</b>
-                  <small>{CATEGORY_LABEL[t.category]} · {describeFreq(t)}</small>
+                  <small>{stepById(t.step)?.label ?? CATEGORY_LABEL[t.category]} · {describeFreq(t)}</small>
                 </span>
                 <button className="x" aria-label="Modifier" onClick={() => setEditId(editId === t.id ? null : t.id)}>✏️</button>
                 <button className="x" aria-label="Supprimer" onClick={() => update((s) => ({ ...s, tasks: s.tasks.filter((x) => x.id !== t.id) }))}>×</button>
@@ -101,6 +103,12 @@ export function Me({ replace }: { replace: (s: State) => void }) {
               {editId === t.id && (
                 <div className="editpanel">
                   <input value={t.label} onChange={(e) => patchTask(t.id, { label: e.target.value })} aria-label="Nom du soin" />
+                  <label>Étape de routine
+                    <select value={t.step ?? ''} onChange={(e) => patchTask(t.id, { step: e.target.value || undefined })}>
+                      <option value="">Non précisée</option>
+                      {stepsFor(t.category).map((st) => <option key={st.id} value={st.id}>{st.label}</option>)}
+                    </select>
+                  </label>
                   <FrequencyPicker value={t} onChange={(f) => patchTask(t.id, f)} />
                 </div>
               )}

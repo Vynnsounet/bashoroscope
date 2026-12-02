@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { Slot, State, Task } from './types'
 import { today } from './game'
+import { DEFAULT_TASK_STEPS } from './steps'
 
 const KEY = 'glow-v1'
 
 const T = (id: string, label: string, emoji: string, category: Task['category'], slot: Slot, everyDays = 1): Task => ({
-  id, label, emoji, category, slots: [slot], everyDays,
+  id, label, emoji, category, slots: [slot], everyDays, step: DEFAULT_TASK_STEPS[id],
 })
 
 export const defaultTasks = (): Task[] => [
@@ -47,6 +48,7 @@ export function normalize(p: Partial<State> | null | undefined): State {
     ...t,
     slots: Array.isArray(t.slots) && t.slots.length ? t.slots : [slot ?? 'any'],
     everyDays: t.everyDays ?? 1,
+    step: t.step ?? DEFAULT_TASK_STEPS[t.id],
   }))
   return {
     ...b,
@@ -81,4 +83,4 @@ export function useStoreProvider() {
   return { state, update: ((fn) => set(fn)) as Update, replace: (s: State) => set(s) }
 }
 
-export const uid = () => Math.random().toString(36).slice(2, 9)
+export { uid } from './routine'

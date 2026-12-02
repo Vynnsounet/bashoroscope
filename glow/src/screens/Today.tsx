@@ -3,6 +3,7 @@ import { useGlow } from '../store'
 import { SLOT_ORDER, SLOT_TITLE, addDays, dayStats, describeFreq, dueOccurrences, isOccDone, levelFloor, levelFor, streak, today, totalXp, CATEGORY_LABEL, type Occ } from '../game'
 import { Mascot, type Mood } from '../Mascot'
 import { PHASES, cycleInfo } from '../cycle'
+import { stepById } from '../steps'
 import { toast } from '../reminders'
 import { weeklyQuests } from '../quests'
 
@@ -109,7 +110,7 @@ export function Today() {
                       <span className="emoji">{t.emoji}</span>
                       <span className="grow">
                         <b>{t.label}</b>
-                        <small>{CATEGORY_LABEL[t.category]}{prod ? ` · ${prod.name}` : ''}{t.slots.length > 1 || t.everyDays > 1 || t.weekdays?.length ? ` · ${describeFreq({ ...t, slots: ['any'] })}` : ''}</small>
+                        <small>{stepById(t.step)?.label ?? CATEGORY_LABEL[t.category]}{prod?.brand ? ` · ${prod.brand}` : ''}{t.slots.length > 1 || t.everyDays > 1 || t.weekdays?.length ? ` · ${describeFreq({ ...t, slots: ['any'] })}` : ''}</small>
                       </span>
                       <span className="check">{on ? '✓' : ''}</span>
                       {pops.filter((p) => p.id === o.key).map((p) => <span key={p.k} className="pop">+10 ✨</span>)}
