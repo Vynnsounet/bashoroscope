@@ -317,3 +317,33 @@ form.row .ghost { margin-top: 0; }
 .mem small { color: var(--muted); display: block; }
 .scene.compact .pet-hit { left: 46%; }
 .scene.compact .scene-bubble { max-width: 50%; top: 10px; }
+
+/* ---------- Comparatif & stats ---------- */
+.side { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center; }
+.gimg.big { width: 100%; height: auto; aspect-ratio: 3/4; object-fit: cover; border-radius: 14px; }
+.changes { margin-top: 10px; }
+.chg-row { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.chg-name { font-weight: 800; font-size: 14px; }
+.chg-row { display: grid; grid-template-columns: 1fr 1fr; }
+.chg-row .chg-name { grid-column: 1 / -1; }
+.chg { all: unset; box-sizing: border-box; cursor: pointer; padding: 8px 10px; border-radius: 12px; border: 2px solid var(--line); font-size: 12.5px; font-weight: 700; text-align: center; font-family: inherit; }
+.chg.better.on { background: var(--sage); border-color: var(--sage-d); }
+.chg.worse.on { background: var(--accent-soft); border-color: var(--accent); }
+.ghost.on { background: var(--accent-soft); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 12px; }
+.tile b { display: block; font-size: 24px; }
+.tile small { color: var(--muted); font-weight: 700; }
+.wbars { display: flex; align-items: flex-end; gap: 6px; height: 110px; }
+.wbars div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-size: 10px; color: var(--muted); }
+.wbars i { display: block; width: 100%; border-radius: 8px 8px 3px 3px; background: linear-gradient(var(--accent), var(--gold)); min-height: 3px; }
+.hbar { display: grid; grid-template-columns: 96px 1fr 40px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; font-weight: 700; }
+.hbar .bar { margin: 0; }
+.dual { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--line); }
+.dual i.g { background: var(--sage-d); } .dual i.r { background: var(--accent); }
+.seg { display: flex; gap: 6px; margin: 8px 0; }
+.seg button { all: unset; cursor: pointer; flex: 1; text-align: center; padding: 8px 4px; border-radius: 12px; border: 2px solid var(--line); font-weight: 800; font-size: 13px; background: var(--card); }
+.seg button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tabbar button { font-size: 10px; }
+.tabbar button span { font-size: 20px; }
+.thumb { width: 44px; height: 56px; object-fit: cover; border-radius: 10px; flex: none; }

@@ -96,6 +96,9 @@ export interface CycleData {
   period: number
 }
 
+/** Changements notés par rapport à la photo précédente : aspect -> 1 (mieux) ou -1 (moins bien). */
+export interface PhotoMeta { id: string; date: string; changes?: Record<string, 1 | -1>; checked?: boolean }
+
 export interface State {
   start: string
   tasks: Task[]
@@ -109,7 +112,7 @@ export interface State {
   reminders: Reminder[]
   cycle: CycleData
   /** métadonnées des photos (les images sont dans IndexedDB) */
-  photos: { id: string; date: string }[]
+  photos: PhotoMeta[]
   /** quêtes réclamées : id -> XP gagnés */
   claimed: Record<string, number>
   pet: Pet
