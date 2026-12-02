@@ -40,7 +40,7 @@ export function Me({ replace }: { replace: (s: State) => void }) {
     <>
       <h1 className="title">Mon profil 👤</h1>
       <section className="card profile">
-        <Mascot mood="happy" outfit={state.settings.equipped} size={100} />
+        <Mascot mood="happy" outfit={state.settings.equipped} species={state.pet.species} fur={state.pet.fur} size={100} />
         <div>
           <h2>{p.name || 'Toi'}</h2>
           <p className="muted">Niveau {lvl} · {xp} XP</p>
@@ -81,7 +81,7 @@ export function Me({ replace }: { replace: (s: State) => void }) {
             <button key={id} className={state.settings.theme === id ? 'on' : ''} onClick={() => update((s) => ({ ...s, settings: { ...s.settings, theme: id } }))}>{l}</button>
           ))}
         </div>
-        <p className="muted small">Les thèmes de couleur se débloquent dans l’onglet Récompenses.</p>
+        <p className="muted small">Les thèmes de couleur se débloquent dans l’onglet Compagnon.</p>
       </section>
 
       <Reminders />

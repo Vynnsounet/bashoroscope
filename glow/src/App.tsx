@@ -3,7 +3,7 @@ import { Ctx, useStoreProvider } from './store'
 import { Today } from './screens/Today'
 import { Skin } from './screens/Skin'
 import { Products } from './screens/Products'
-import { Rewards } from './screens/Rewards'
+import { Companion } from './screens/Companion'
 import { Me } from './screens/Me'
 import { Onboarding } from './Onboarding'
 import { useReminderScheduler } from './reminders'
@@ -13,7 +13,7 @@ const TABS = [
   { id: 'today', label: 'Aujourd’hui', icon: '🌷' },
   { id: 'skin', label: 'Peau', icon: '🫧' },
   { id: 'products', label: 'Produits', icon: '🧴' },
-  { id: 'rewards', label: 'Récompenses', icon: '🏆' },
+  { id: 'pet', label: 'Compagnon', icon: '🐰' },
   { id: 'me', label: 'Moi', icon: '👤' },
 ] as const
 
@@ -53,7 +53,7 @@ export function App() {
         {tab === 'today' && <Today />}
         {tab === 'skin' && <Skin />}
         {tab === 'products' && <Products />}
-        {tab === 'rewards' && <Rewards />}
+        {tab === 'pet' && <Companion />}
         {tab === 'me' && <Me replace={replace} />}
       </main>
       <nav className="tabbar">

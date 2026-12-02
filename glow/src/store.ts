@@ -32,11 +32,15 @@ export const initialState = (): State => ({
   skin: {},
   scans: 0,
   profile: { name: '', mascotName: 'Mochi', skinType: '', goals: [], concerns: [], cycleTracking: false, onboarded: false },
-  settings: { theme: 'auto', palette: 'peach', equipped: { head: 'none', face: 'none', fx: 'none' } },
+  settings: { theme: 'auto', palette: 'peach', equipped: { head: 'none', face: 'none', body: 'none', hold: 'none', fx: 'none' } },
   reminders: [],
   cycle: { starts: [], length: 28, period: 5 },
   photos: [],
   claimed: {},
+  pet: {
+    species: 'bunny', fur: 'cream', owned: [], bonus: 0, spent: 0, bondXp: 0, adopted: today(), lastGift: '', day: '', petsToday: 0, fedToday: 0,
+    room: { wall: 'cream', rug: 'none', decor: [] }, memories: [],
+  },
 })
 
 /** Fusionne des données sauvegardées (éventuellement anciennes) avec les valeurs par défaut. */
@@ -60,6 +64,7 @@ export function normalize(p: Partial<State> | null | undefined): State {
     reminders: p.reminders ?? [],
     photos: p.photos ?? [],
     claimed: p.claimed ?? {},
+    pet: { ...b.pet, adopted: p.start ?? b.pet.adopted, ...p.pet, room: { ...b.pet.room, ...p.pet?.room }, owned: p.pet?.owned ?? [], memories: p.pet?.memories ?? [] },
   }
 }
 

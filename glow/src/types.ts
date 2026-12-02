@@ -60,7 +60,28 @@ export interface Profile {
   onboarded: boolean
 }
 
-export interface Outfit { head: string; face: string; fx: string }
+export interface Outfit { head: string; face: string; body: string; hold: string; fx: string }
+
+/** Le compagnon : apparence, boutique, lien affectif. */
+export interface Pet {
+  species: string
+  fur: string
+  /** objets achetés (vêtements, décor, espèces, couleurs) */
+  owned: string[]
+  /** pétales gagnés en plus de l'XP (cadeaux…) */
+  bonus: number
+  spent: number
+  /** points de complicité */
+  bondXp: number
+  adopted: string
+  lastGift: string
+  /** jour courant des compteurs quotidiens */
+  day: string
+  petsToday: number
+  fedToday: number
+  room: { wall: string; rug: string; decor: string[] }
+  memories: { id: string; date: string; text: string }[]
+}
 
 export interface Settings {
   theme: 'auto' | 'light' | 'dark'
@@ -91,4 +112,5 @@ export interface State {
   photos: { id: string; date: string }[]
   /** quêtes réclamées : id -> XP gagnés */
   claimed: Record<string, number>
+  pet: Pet
 }

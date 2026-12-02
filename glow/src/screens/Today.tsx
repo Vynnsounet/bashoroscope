@@ -1,19 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useGlow } from '../store'
 import { SLOT_ORDER, SLOT_TITLE, addDays, dayStats, describeFreq, dueOccurrences, isOccDone, levelFloor, levelFor, streak, today, totalXp, CATEGORY_LABEL, type Occ } from '../game'
-import { Mascot, type Mood } from '../Mascot'
+import { Scene } from '../Scene'
+import type { Mood } from '../Mascot'
+import { addBond, awayDays, bondLevel, eventFor, reactTo, rolled, seasonOf, speech, timeOfDay, type Doing } from '../companion'
 import { PHASES, cycleInfo } from '../cycle'
 import { stepById } from '../steps'
 import { toast } from '../reminders'
 import { weeklyQuests } from '../quests'
-
-function message(ratio: number, due: number, st: number) {
-  if (!due) return 'Rien de prévu aujourd’hui, profite 🍵'
-  if (ratio === 1) return 'Journée parfaite ! Je suis trop fier·e de toi 💖'
-  if (ratio >= 0.5) return 'Tu y es presque, encore un petit effort ✨'
-  if (ratio > 0) return 'Joli début ! Continue doucement 🌱'
-  return st > 2 ? `Ta série de ${st} jours compte sur toi 🔥` : 'Coucou ! On prend soin de nous aujourd’hui ? 🌷'
-}
 
 const COMEBACK = [
   'Pas de pression 🤍 Un petit soin suffit pour repartir : commence par les dents ou la douche.',
@@ -32,8 +26,13 @@ export function Today() {
   const lo = levelFloor(lvl)
   const hi = levelFloor(lvl + 1)
   const st = streak(state)
-  const mood: Mood = stats.complete ? 'sparkle' : stats.ratio > 0 ? 'happy' : 'sleepy'
+  const tod = timeOfDay()
+  const mood: Mood = stats.complete ? 'sparkle' : tod === 'night' && stats.done === 0 ? 'sleep' : stats.ratio > 0 ? 'happy' : 'sleepy'
+  const [react, setReact] = useState<{ text: string; doing: Doing } | null>(null)
+  const rt = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => () => clearTimeout(rt.current), [])
   const mascot = state.profile.mascotName || 'Mochi'
+  const name0 = state.profile.name
   const cyc = state.profile.cycleTracking ? cycleInfo(state.cycle, date) : null
   const quests = weeklyQuests(state)
   const claimable = quests.filter((q) => q.progress >= q.target && !q.claimed).length
@@ -42,6 +41,8 @@ export function Today() {
   const yesterday = dayStats(state, addDays(date, -1))
   const hadActivity = Object.values(state.log).some((l) => l.length > 0)
   const comeback = hadActivity && st === 0 && stats.done === 0 && date > state.start && !(yesterday.done > 0 && yesterday.ratio >= 0.5)
+  const now = new Date()
+  const greeting = speech({ mascot, user: name0, tod, season: seasonOf(now), event: eventFor(state.pet, now), ratio: stats.ratio, due: due.length, streak: st, bond: bondLevel(state.pet.bondXp).level, away: awayDays(state), hour: now.getHours() }, now.getDate() + now.getHours())
   const hint = COMEBACK[new Date().getDate() % COMEBACK.length]
 
   const toggle = (o: Occ) => {
@@ -57,6 +58,13 @@ export function Today() {
       setPops((p) => [...p, { id: o.key, k }])
       setTimeout(() => setPops((p) => p.filter((x) => x.k !== k)), 900)
       navigator.vibrate?.(15)
+      const prod = state.products.find((p) => p.id === o.task.productId)
+      const r = reactTo(o.task.category, o.task.step, prod?.brand, new Date().getSeconds())
+      setReact(r)
+      clearTimeout(rt.current)
+      rt.current = setTimeout(() => setReact(null), 3200)
+      const perfect = due.length > 0 && stats.done + 1 === due.length
+      update((s) => ({ ...s, pet: addBond(rolled(s.pet), perfect ? 6 : 1) }))
       if (due.length > 0 && stats.done + 1 === due.length) toast(`Journée parfaite ! +20 XP bonus 🎉`)
     }
   }
@@ -78,19 +86,17 @@ export function Today() {
             <span className="chip">Niv. {lvl}</span>
           </div>
         </div>
-        <div className="hero-body">
-          <Mascot mood={mood} outfit={state.settings.equipped} />
-          <div className="bubble">
-            <small className="who">{mascot}</small>
-            {comeback ? hint : message(stats.ratio, due.length, st)}
-          </div>
-        </div>
+        <Scene
+          compact pet={state.pet} outfit={state.settings.equipped} mood={react?.doing === 'none' || !react ? mood : 'happy'} doing={react?.doing ?? 'none'}
+          onPet={() => update((s) => { const p = rolled(s.pet); return { ...s, pet: addBond({ ...p, petsToday: p.petsToday + 1 }, p.petsToday < 5 ? 1 : 0) } })}
+          bubble={<><small className="who">{mascot}</small>{react?.text ?? (comeback ? hint : greeting)}</>}
+        />
         <div className="bar" aria-label="XP"><i style={{ width: `${((xp - lo) / (hi - lo)) * 100}%` }} /></div>
         <p className="muted small">{xp - lo} / {hi - lo} XP vers le niveau {lvl + 1}</p>
       </header>
 
       {claimable > 0 && (
-        <p className="notice">🎯 {claimable} quête{claimable > 1 ? 's' : ''} à réclamer dans l’onglet Récompenses !</p>
+        <p className="notice">🎯 {claimable} quête{claimable > 1 ? 's' : ''} à réclamer dans l’onglet Compagnon !</p>
       )}
 
       {SLOT_ORDER.map((slot) => {
