@@ -103,10 +103,14 @@ export function Mascot({ mood, outfit, size = 170, species = 'bunny', fur = 'cre
   const f = FURS[fur] ?? FURS.cream
   const shown: Mood = doing === 'eat' || doing === 'love' ? (doing === 'love' ? 'love' : 'happy') : mood
   const kitty = species === 'cat' || species === 'fox'
+  const FACE_ITEM: Partial<Record<Doing, string>> = { brush: '🪥', hair: '🪮', cream: '🧴', sun: '🧴' }
+  const item = doing === 'eat' ? snack : FACE_ITEM[doing]
+  const toFace = !!item
 
   return (
     <svg viewBox="0 0 220 220" width={size} height={size} className={`mascot ${mood} ${doing !== 'none' ? 'doing-' + doing : ''}`} role="img" aria-label="Le compagnon">
-      <ellipse cx="110" cy="208" rx="62" ry="8" fill={INK} opacity=".1" />
+      <ellipse className="shadow" cx="110" cy="208" rx="62" ry="8" fill={INK} opacity=".1" />
+      <g className="rig">
       {o.body === 'cape' && <path d="M74 136 q-48 28 -40 72 h152 q8 -44 -40 -72z" fill="#e8718d" stroke="#c9526f" strokeWidth="3" strokeLinejoin="round" />}
       <Tail species={species} f={f} />
       <Ears species={species} f={f} />
@@ -118,16 +122,21 @@ export function Mascot({ mood, outfit, size = 170, species = 'bunny', fur = 'cre
       {/* vêtements du corps */}
       {o.body === 'sweater' && <path d="M62 160 q0 -28 48 -28 q48 0 48 28 v18 q0 24 -48 24 q-48 0 -48 -24z" fill="#f7a9a0" stroke="#e48a82" strokeWidth="3" />}
       {o.body === 'robe' && <><path d="M62 160 q0 -28 48 -28 q48 0 48 28 v22 q0 20 -48 20 q-48 0 -48 -20z" fill="#fff" stroke="#d9e2ee" strokeWidth="3" /><path d="M62 178 q48 12 96 0" stroke="#9bb8d9" strokeWidth="5" fill="none" /></>}
-      {/* bras : petites pattes rondes, collées au corps */}
+      {/* bras : positionnés par un groupe, animés par le groupe intérieur (jamais les deux sur le même élément) */}
       {(() => {
         const sleeve = o.body === 'sweater' ? { fill: '#f7a9a0', stroke: '#e48a82' } : o.body === 'robe' ? { fill: '#fff', stroke: '#d9e2ee' } : { fill: f.main, stroke: f.edge }
+        const cheer = mood === 'sparkle' || mood === 'love' || doing === 'love' || doing === 'shower'
         const arm = (side: 'l' | 'r') => {
           const k = side === 'l' ? -1 : 1
+          if (side === 'r' && toFace) return null
+          const mode = cheer ? 'cheer' : 'idle'
           return (
-            <g className={`arm ${side}`} transform={`translate(${110 + k * 52} 152) rotate(${k * -14})`}>
-              <path d="M0 0 c13 0 15 16 14 28 c-1 14 -27 14 -28 0 c-1 -12 1 -28 14 -28z" fill={sleeve.fill} stroke={sleeve.stroke} strokeWidth="3" strokeLinejoin="round" />
-              {sleeve.fill !== f.main && <ellipse cx="0" cy="35" rx="9" ry="6" fill={f.main} stroke={f.edge} strokeWidth="2.5" />}
-              <path d="M-4 33 v3 M4 33 v3" stroke={f.inner} strokeWidth="2" strokeLinecap="round" opacity=".7" />
+            <g transform={`translate(${110 + k * 52} 152)`}>
+              <g className={`arm ${side} ${mode}`} style={{ ['--r' as string]: `${k * -14}deg`, ['--up' as string]: `${k * -150}deg` }}>
+                <path d="M0 0 c13 0 15 16 14 28 c-1 14 -27 14 -28 0 c-1 -12 1 -28 14 -28z" fill={sleeve.fill} stroke={sleeve.stroke} strokeWidth="3" strokeLinejoin="round" />
+                {sleeve.fill !== f.main && <ellipse cx="0" cy="35" rx="9" ry="6" fill={f.main} stroke={f.edge} strokeWidth="2.5" />}
+                <path d="M-4 33 v3 M4 33 v3" stroke={f.inner} strokeWidth="2" strokeLinecap="round" opacity=".7" />
+              </g>
             </g>
           )
         }
@@ -148,6 +157,14 @@ export function Mascot({ mood, outfit, size = 170, species = 'bunny', fur = 'cre
       {o.face === 'shades' && <g fill="#3d2f27"><rect x="64" y="93" width="42" height="23" rx="9" /><rect x="114" y="93" width="42" height="23" rx="9" /><rect x="104" y="100" width="16" height="4" /></g>}
       {o.face === 'hearts' && <g fill="#ff6b8e"><path d="M60 122 c-7 -5 -6 -11 -1 -11 q2 0 1 3 q2 -3 4 -3 c5 0 5 6 -4 11z" /><path d="M160 122 c-7 -5 -6 -11 -1 -11 q2 0 1 3 q2 -3 4 -3 c5 0 5 6 -4 11z" /></g>}
       {o.face === 'mask' && <g><path d="M60 100 q50 -22 100 0 q4 30 -50 40 q-54 -10 -50 -40z" fill="#bfe8cf" opacity=".85" stroke="#8fcaa8" strokeWidth="2" /><ellipse cx="86" cy="106" rx="9" ry="6" fill="#fffdf9" /><ellipse cx="134" cy="106" rx="9" ry="6" fill="#fffdf9" /><circle cx="86" cy="106" r="3.5" fill={INK} /><circle cx="134" cy="106" r="3.5" fill={INK} /></g>}
+      {toFace && (
+        <g transform="translate(160 152)">
+          <g className={`arm r face face-${doing}`} style={{ ['--r' as string]: '126deg' }}>
+            <path d="M0 0 c13 0 15 16 14 28 c-1 14 -27 14 -28 0 c-1 -12 1 -28 14 -28z" fill={o.body === 'sweater' ? '#f7a9a0' : o.body === 'robe' ? '#fff' : f.main} stroke={o.body === 'sweater' ? '#e48a82' : o.body === 'robe' ? '#d9e2ee' : f.edge} strokeWidth="3" strokeLinejoin="round" />
+            <text x="-14" y="56" fontSize="26" transform="rotate(-126 0 46)">{item}</text>
+          </g>
+        </g>
+      )}
       {/* écharpe & nœud papillon */}
       {o.body === 'scarf' && <g><path d="M62 146 q48 22 96 0 l2 14 q-50 24 -100 0z" fill="#ff8fab" stroke="#e8718d" strokeWidth="3" strokeLinejoin="round" /><path d="M138 156 v28 h14 v-24z" fill="#ff8fab" stroke="#e8718d" strokeWidth="3" strokeLinejoin="round" /></g>}
       {o.body === 'bowtie' && <g><path d="M110 152 l-18 -9 v18z M110 152 l18 -9 v18z" fill="#5b7fd6" stroke="#3f5fb0" strokeWidth="2" strokeLinejoin="round" /><circle cx="110" cy="152" r="5" fill="#8aa6ec" stroke="#3f5fb0" strokeWidth="2" /></g>}
@@ -173,15 +190,17 @@ export function Mascot({ mood, outfit, size = 170, species = 'bunny', fur = 'cre
       {o.fx === 'hearts' && <g fontSize="20" className="fx"><text x="172" y="60">💞</text><text x="12" y="84">💗</text><text x="178" y="140">💞</text></g>}
       {o.fx === 'petals' && <g fontSize="20" className="fx"><text x="172" y="60">🌸</text><text x="12" y="90">🌸</text><text x="176" y="146">🌸</text></g>}
       {/* activité en cours */}
-      {doing !== 'none' && doing !== 'eat' && doing !== 'love' && (
+      {(doing === 'shower' || toFace) && doing !== 'eat' && (
         <g className={`act act-${doing}`} fontSize="34">
-          <text x={doing === 'shower' ? 84 : 128} y={doing === 'shower' ? 30 : 140}>{DOING_EMOJI[doing]}</text>
+          {doing === 'shower' && <text x="84" y="30">🚿</text>}
+          {doing === 'sun' && <text x="150" y="34" fontSize="28">☀️</text>}
           {doing === 'shower' && <g fontSize="18"><text x="80" y="62" className="drop">💧</text><text x="106" y="70" className="drop d2">💧</text><text x="132" y="62" className="drop d3">💧</text></g>}
-          {doing !== 'shower' && <text x="60" y="90" fontSize="22" className="drop">✨</text>}
+          {doing !== 'shower' && <text x="52" y="86" fontSize="22" className="drop">✨</text>}
         </g>
       )}
-      {doing === 'eat' && snack && <text className="snack" x="120" y="152" fontSize="30">{snack}</text>}
+      {doing === 'eat' && <text x="52" y="90" fontSize="20" className="drop">💞</text>}
       {doing === 'love' && <g fontSize="22"><text x="48" y="60" className="drop">💗</text><text x="150" y="50" className="drop d2">💗</text><text x="100" y="30" className="drop d3">💗</text></g>}
+      </g>
     </svg>
   )
 }

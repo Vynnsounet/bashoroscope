@@ -23,12 +23,15 @@ export function Scene({ pet, outfit, mood, doing = 'none', snack, bubble, compac
   const ev = eventFor(pet, now)
   const deco = monthDecor(now)
   const [hearts, setHearts] = useState<number[]>([])
+  const [tapped, setTapped] = useState(0)
   const particles = useMemo(() => SEASON_PARTICLE[season], [season])
   const wall = WALLS[pet.room.wall] ?? WALLS.cream
   const night = tod === 'night'
 
   const tap = () => {
     onPet?.()
+    setTapped((t) => t + 1)
+    setTimeout(() => setTapped((t) => (t > 0 ? 0 : t)), 520)
     const k = Date.now()
     setHearts((h) => [...h.slice(-4), k])
     setTimeout(() => setHearts((h) => h.filter((x) => x !== k)), 1200)
@@ -55,7 +58,7 @@ export function Scene({ pet, outfit, mood, doing = 'none', snack, bubble, compac
       {pet.room.decor.includes('books') && <span className="d books">📚</span>}
       {pet.room.decor.includes('bed') && <span className="d bed">🛏️</span>}
       {pet.room.decor.includes('aquarium') && <span className="d aquarium">🐠</span>}
-      <button type="button" className="pet-hit" onClick={tap} aria-label="Faire un câlin">
+      <button type="button" className={`pet-hit ${tapped ? 'tapped' : ''}`} onClick={tap} aria-label="Faire un câlin">
         <Mascot mood={mood} outfit={outfit} species={pet.species} fur={pet.fur} doing={doing} snack={snack} size={compact ? 140 : 210} />
       </button>
       {hearts.map((k) => <span key={k} className="float-heart" style={{ left: `${40 + (k % 20)}%` }}>💗</span>)}
