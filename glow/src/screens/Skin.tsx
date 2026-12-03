@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useGlow } from '../store'
-import { MOODS, SKIN_TAGS, STRESS, addDays, today } from '../game'
+import { HABITS, MOODS, SKIN_TAGS, SLEEP, STRESS, WATER, addDays, today } from '../game'
 import { PHASES, avgCycleLength, cycleInfo } from '../cycle'
 import { insights } from '../analysis'
 import { Photos } from './Photos'
 import type { SkinEntry } from '../types'
+import { ChipSelect } from '../ui'
 
 type Sub = 'checkin' | 'photos' | 'analyses'
 
@@ -51,11 +52,14 @@ function Checkin() {
   const [stress, setStress] = useState<SkinEntry['stress'] | 0>(existing?.stress ?? 0)
   const [tags, setTags] = useState<string[]>(existing?.tags ?? [])
   const [note, setNote] = useState(existing?.note ?? '')
+  const [sleep, setSleep] = useState<number>(existing?.sleep ?? 0)
+  const [water, setWater] = useState<number>(existing?.water ?? 0)
+  const [habits, setHabits] = useState<string[]>(existing?.habits ?? [])
   const [saved, setSaved] = useState(false)
 
   const save = () => {
     if (!score) return
-    update((s) => ({ ...s, skin: { ...s.skin, [date]: { score, stress: stress || undefined, tags, note } } }))
+    update((s) => ({ ...s, skin: { ...s.skin, [date]: { score, stress: stress || undefined, tags, note, sleep: (sleep || undefined) as SkinEntry['sleep'], water: (water || undefined) as SkinEntry['water'], habits: habits.length ? habits : undefined } } }))
     setSaved(true)
     setTimeout(() => setSaved(false), 1500)
   }
@@ -75,6 +79,13 @@ function Checkin() {
         <div className="tagrow">
           {[...state.profile.concerns, ...SKIN_TAGS.filter((t) => !state.profile.concerns.includes(t))].map((t) => <button key={t} className={`tag ${tags.includes(t) ? 'on' : ''}`} onClick={() => setTags((c) => (c.includes(t) ? c.filter((x) => x !== t) : [...c, t]))}>{t}</button>)}
         </div>
+        <p className="lbl">Mon hygiène de vie <small>(facultatif, pour les analyses)</small></p>
+        <p className="lbl sm">😴 Sommeil cette nuit</p>
+        <div className="tagrow">{SLEEP.map((l, i) => <button key={l} className={`tag ${sleep === i + 1 ? 'on' : ''}`} onClick={() => setSleep(sleep === i + 1 ? 0 : i + 1)}>{l}</button>)}</div>
+        <p className="lbl sm">💧 Eau bue</p>
+        <div className="tagrow">{WATER.map((l, i) => <button key={l} className={`tag ${water === i + 1 ? 'on' : ''}`} onClick={() => setWater(water === i + 1 ? 0 : i + 1)}>{l}</button>)}</div>
+        <p className="lbl sm">🍽️ Aujourd’hui j’ai eu…</p>
+        <ChipSelect options={HABITS} value={habits} onChange={setHabits} custom="Autre habitude…" />
         <textarea placeholder="Une petite note (sommeil, alimentation, nouveau produit…)" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
         <button className="primary" disabled={!score} onClick={save}>{saved ? 'Enregistré ✓' : existing ? 'Mettre à jour' : 'Enregistrer (+5 XP)'}</button>
       </section>

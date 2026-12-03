@@ -13,6 +13,9 @@ export function insights(state: State): { items: Insight[]; entries: number } {
     score: e.score,
     stress: e.stress,
     tags: e.tags,
+    sleep: e.sleep,
+    water: e.water,
+    habits: e.habits ?? [],
     phase: state.profile.cycleTracking ? cycleInfo(state.cycle, date)?.phase : undefined,
   }))
   const items: Insight[] = []
@@ -43,6 +46,32 @@ export function insights(state: State): { items: Insight[]; entries: number } {
   }
   if (next.length >= 2 && other.length >= 2 && avg(other) - avg(next) >= 0.4)
     items.push({ emoji: '⏳', text: `Le lendemain d’un jour très stressant, ta peau tombe à ${f(avg(next))}/5 (contre ${f(avg(other))}/5). Elle réagit avec un petit décalage.` })
+
+  // 3b. Sommeil et eau (même jour)
+  const slLow = all.filter((e) => e.sleep && e.sleep <= 1).map((e) => e.score)
+  const slOk = all.filter((e) => e.sleep && e.sleep >= 3).map((e) => e.score)
+  if (slLow.length >= 2 && slOk.length >= 2 && avg(slOk) - avg(slLow) >= 0.4)
+    items.push({ emoji: '😴', text: `Après une nuit de moins de 6 h, ta peau est à ${f(avg(slLow))}/5, contre ${f(avg(slOk))}/5 après 7 h ou plus.` })
+  const wLow = all.filter((e) => e.water && e.water <= 2).map((e) => e.score)
+  const wOk = all.filter((e) => e.water && e.water >= 4).map((e) => e.score)
+  if (wLow.length >= 2 && wOk.length >= 2 && avg(wOk) - avg(wLow) >= 0.4)
+    items.push({ emoji: '💧', text: `Les jours où tu bois 2 L ou plus, ta peau est à ${f(avg(wOk))}/5, contre ${f(avg(wLow))}/5 quand tu bois moins d’1,5 L.` })
+
+  // 3c. Habitudes : effet le jour même et le lendemain
+  const habitNames = new Set(all.flatMap((e) => e.habits))
+  for (const h of habitNames) {
+    const sameOn: number[] = [], sameOff: number[] = [], nextOn: number[] = [], nextOff: number[] = []
+    for (const e of all) {
+      ;(e.habits.includes(h) ? sameOn : sameOff).push(e.score)
+      const prev = state.skin[addDays(e.date, -1)]
+      if (prev) (prev.habits?.includes(h) ? nextOn : nextOff).push(e.score)
+    }
+    const good = h === 'Sport' || h === 'Soleil'
+    if (nextOn.length >= 3 && nextOff.length >= 3 && Math.abs(avg(nextOff) - avg(nextOn)) >= 0.5)
+      items.push({ emoji: good ? '💪' : '🍽️', text: `Le lendemain d’un jour « ${h.toLowerCase()} », ta peau est à ${f(avg(nextOn))}/5 (contre ${f(avg(nextOff))}/5 sinon).` })
+    else if (sameOn.length >= 3 && sameOff.length >= 3 && Math.abs(avg(sameOff) - avg(sameOn)) >= 0.5)
+      items.push({ emoji: good ? '💪' : '🍽️', text: `Les jours « ${h.toLowerCase()} », ta peau est à ${f(avg(sameOn))}/5 (contre ${f(avg(sameOff))}/5 sinon).` })
+  }
 
   // 4. Phases du cycle
   if (state.profile.cycleTracking) {

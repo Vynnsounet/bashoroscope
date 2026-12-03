@@ -32,7 +32,7 @@ export function Reminders() {
     if (native) {
       const p = await nativeRequest()
       setPerm(p)
-      if (p === 'granted') syncNativeReminders(state.reminders, state.profile.mascotName || 'Mochi')
+      if (p === 'granted') syncNativeReminders(state)
       return
     }
     if (!notifSupported()) return

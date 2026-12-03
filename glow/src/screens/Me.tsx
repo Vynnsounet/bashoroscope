@@ -3,6 +3,9 @@ import { initialState, normalize, uid, useGlow } from '../store'
 import { CATEGORY_LABEL, describeFreq, levelFor, streak, totalXp, today } from '../game'
 import { Mascot } from '../Mascot'
 import { CONCERNS, GOALS, SKIN_TYPES } from '../rewards'
+import { daysSince, manualBackup, readBackup } from '../backup'
+import { isNative } from '../native'
+import { FAMILY_NAMES } from './ProductExtras'
 import { ChipSelect, FrequencyPicker, type Freq } from '../ui'
 import { patchTask as patchTaskIn } from '../routine'
 import { stepsFor, stepById, inferStep, CATEGORY_EMOJI, type Step } from '../steps'
@@ -58,10 +61,19 @@ export function Me({ replace }: { replace: (s: State) => void }) {
     setEditId(id)
   }
 
+  const [busy, setBusy] = useState(false)
+  const doBackup = async () => {
+    setBusy(true)
+    try {
+      await manualBackup(state)
+      update((s) => ({ ...s, backup: { ...s.backup, lastAt: new Date().toISOString(), lastNote: 'Envoyée / téléchargée manuellement.' } }))
+    } catch { alert('La sauvegarde a échoué.') }
+    setBusy(false)
+  }
   const importFile = async (f?: File) => {
     if (!f) return
     try {
-      const data = normalize(JSON.parse(await f.text()))
+      const data = await readBackup(await f.text())
       if (confirm('Remplacer toutes tes données actuelles par cette sauvegarde ?')) replace({ ...data, profile: { ...data.profile, onboarded: true } })
     } catch { alert('Fichier invalide.') }
   }
@@ -86,6 +98,8 @@ export function Me({ replace }: { replace: (s: State) => void }) {
         <div className="tagrow">
           {SKIN_TYPES.map((t) => <button key={t} className={`tag ${p.skinType === t ? 'on' : ''}`} onClick={() => setP({ skinType: p.skinType === t ? '' : t })}>{t}</button>)}
         </div>
+        <p className="lbl">Ingrédients à éviter <small>(on te prévient sur les produits concernés)</small></p>
+        <ChipSelect options={FAMILY_NAMES} value={p.avoid} onChange={(v) => setP({ avoid: v })} custom="Autre ingrédient (ex : huile de coco)…" />
         <p className="lbl">Mes problématiques de peau <small>(plusieurs possibles)</small></p>
         <ChipSelect options={CONCERNS} value={p.concerns} onChange={(v) => setP({ concerns: v })} custom="Autre problématique…" />
         <p className="lbl">Objectifs</p>
@@ -170,12 +184,15 @@ export function Me({ replace }: { replace: (s: State) => void }) {
       </section>
 
       <section className="card">
-        <h2>Mes données</h2>
-        <p className="muted small">Tout est stocké sur cet appareil. Fais une sauvegarde de temps en temps (les photos ne sont pas incluses).</p>
+        <h2>Mes données 💾</h2>
+        <p className="muted small">Tout est stocké sur cet appareil. {state.backup.lastAt ? `Dernière sauvegarde : il y a ${daysSince(state.backup.lastAt)} jour(s). ${state.backup.lastNote}` : 'Aucune sauvegarde pour l’instant.'}</p>
+        <label className="check-row"><input type="checkbox" checked={state.backup.includePhotos} onChange={(e) => update((s) => ({ ...s, backup: { ...s.backup, includePhotos: e.target.checked } }))} /><span>Inclure les photos dans la sauvegarde</span></label>
+        {isNative() && <label className="check-row"><input type="checkbox" checked={state.backup.auto} onChange={(e) => update((s) => ({ ...s, backup: { ...s.backup, auto: e.target.checked } }))} /><span>Sauvegarde automatique chaque semaine <small>(Documents/Glow, 4 dernières gardées)</small></span></label>}
         <div className="row">
-          <button className="ghost" onClick={() => download(`glow-sauvegarde-${today()}.json`, JSON.stringify(state), 'application/json')}>⬇️ Sauvegarder</button>
+          <button className="ghost" disabled={busy} onClick={doBackup}>{busy ? '…' : isNative() ? '⬆️ Sauvegarder / envoyer' : '⬇️ Sauvegarder'}</button>
           <label className="ghost filebtn">⬆️ Restaurer<input type="file" accept="application/json" hidden onChange={(e) => importFile(e.target.files?.[0])} /></label>
         </div>
+        <p className="muted small">Pour ne rien perdre en changeant de téléphone : envoie la sauvegarde vers Drive ou par mail, puis restaure-la sur le nouvel appareil.</p>
       </section>
 
       <button className="link danger" onClick={() => { if (confirm('Tout effacer et recommencer ?')) replace(initialState()) }}>Réinitialiser mes données</button>

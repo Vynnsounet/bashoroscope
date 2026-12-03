@@ -40,6 +40,9 @@ export function isOccDone(state: State, date: string, o: Occ): boolean {
 
 const anyDone = (state: State, t: Task, date: string) => !!state.log[date]?.some((k) => baseId(k) === t.id)
 
+/** Jour off (repos, maladie, voyage) : rien n'est dû, la série n'est pas cassée. */
+export const pauseOn = (state: State, date: string) => state.pauses?.find((p) => date >= p.from && date <= p.to)
+
 export function isDue(state: State, t: Task, date: string): boolean {
   if (date < state.start) return false
   if (t.weekdays?.length) return t.weekdays.includes(parse(date).getDay())
@@ -62,7 +65,7 @@ export function isDue(state: State, t: Task, date: string): boolean {
 export const dueOccurrences = (state: State, date: string): Occ[] =>
   state.tasks.flatMap((t) => {
     const occs = t.slots.map((slot) => ({ task: t, slot, key: occKey(t, slot) }))
-    return isDue(state, t, date) ? occs : date < state.start ? [] : occs.filter((o) => isOccDone(state, date, o))
+    return !pauseOn(state, date) && isDue(state, t, date) ? occs : date < state.start ? [] : occs.filter((o) => isOccDone(state, date, o))
   })
 
 export function dayStats(state: State, date: string) {
@@ -129,6 +132,7 @@ export function streak(state: State): number {
   if (!kept(state, d)) d = addDays(d, -1)
   while (d >= state.start) {
     if (kept(state, d)) n++
+    else if (pauseOn(state, d)) { /* jour off : ne casse pas la série */ }
     else if (pardon > 0 && d > state.start && kept(state, addDays(d, -1))) pardon--
     else break
     d = addDays(d, -1)
@@ -177,3 +181,7 @@ export function badges(state: State): Badge[] {
 export const MOODS = ['😣', '😕', '😐', '🙂', '🤩']
 export const STRESS = ['😌', '🙂', '😐', '😟', '😫']
 export const SKIN_TAGS = ['Boutons', 'Rougeurs', 'Sécheresse', 'Brillance', 'Irritation', 'Éclat', 'Douce', 'Tiraillements']
+
+export const SLEEP = ['< 6 h', '6–7 h', '7–8 h', '8 h +']
+export const WATER = ['< 1 L', '1–1,5 L', '1,5–2 L', '2 L +']
+export const HABITS = ['Sucre', 'Laitages', 'Alcool', 'Fast-food', 'Café', 'Peu de légumes', 'Soleil', 'Écrans tard', 'Sport']

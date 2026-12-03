@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGlow } from '../store'
-import { SLOT_ORDER, SLOT_TITLE, addDays, dayStats, describeFreq, dueOccurrences, isOccDone, levelFloor, levelFor, streak, today, totalXp, CATEGORY_LABEL, type Occ } from '../game'
+import { SLOT_ORDER, SLOT_TITLE, pauseOn, addDays, dayStats, describeFreq, dueOccurrences, isOccDone, levelFloor, levelFor, streak, today, totalXp, CATEGORY_LABEL, type Occ } from '../game'
 import { Scene } from '../Scene'
 import type { Mood } from '../Mascot'
 import { addBond, awayDays, bondLevel, eventFor, reactTo, rolled, seasonOf, speech, timeOfDay, type Doing } from '../companion'
 import { PHASES, cycleInfo } from '../cycle'
 import { stepById } from '../steps'
 import { toast } from '../reminders'
+import { PauseCard, PAUSE_KIND } from './Pause'
 import { weeklyQuests } from '../quests'
+import { expiring } from '../lifespan'
+import { daysSince, manualBackup } from '../backup'
+import { isNative } from '../native'
 
 const COMEBACK = [
   'Pas de pression 🤍 Un petit soin suffit pour repartir : commence par les dents ou la douche.',
@@ -89,11 +93,21 @@ export function Today() {
         <Scene
           compact pet={state.pet} outfit={state.settings.equipped} mood={react?.doing === 'none' || !react ? mood : 'happy'} doing={react?.doing ?? 'none'}
           onPet={() => update((s) => { const p = rolled(s.pet); return { ...s, pet: addBond({ ...p, petsToday: p.petsToday + 1 }, p.petsToday < 5 ? 1 : 0) } })}
-          bubble={<><small className="who">{mascot}</small>{react?.text ?? (comeback ? hint : greeting)}</>}
+          bubble={<><small className="who">{mascot}</small>{react?.text ?? (pauseOn(state, date) ? PAUSE_KIND[pauseOn(state, date)!.kind].line : comeback ? hint : greeting)}</>}
         />
         <div className="bar" aria-label="XP"><i style={{ width: `${((xp - lo) / (hi - lo)) * 100}%` }} /></div>
         <p className="muted small">{xp - lo} / {hi - lo} XP vers le niveau {lvl + 1}</p>
       </header>
+
+      <PauseCard />
+
+      {Object.keys(state.log).length > 14 && daysSince(state.backup.lastAt) > 21 && !(isNative() && state.backup.auto && state.backup.lastNote.startsWith('Enregistrée')) && (
+        <p className="notice">💾 Pas de sauvegarde depuis longtemps. <button className="link" onClick={() => manualBackup(state).then(() => update((s) => ({ ...s, backup: { ...s.backup, lastAt: new Date().toISOString(), lastNote: 'Sauvegarde manuelle.' } }))).catch(() => {})}>Sauvegarder maintenant</button></p>
+      )}
+
+      {expiring(state).slice(0, 3).map(({ p, life }) => (
+        <p key={p.id} className="notice">{life.state === 'expired' ? '⛔' : '⏳'} {p.name} {life.state === 'expired' ? 'est périmé : pense à le renouveler' : `est à renouveler dans ${life.days} j`}</p>
+      ))}
 
       {claimable > 0 && (
         <p className="notice">🎯 {claimable} quête{claimable > 1 ? 's' : ''} à réclamer dans l’onglet Compagnon !</p>

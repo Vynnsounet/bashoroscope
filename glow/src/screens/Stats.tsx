@@ -3,6 +3,7 @@ import { useGlow } from '../store'
 import { CATEGORY_LABEL, addDays, completeDays, streak, today } from '../game'
 import { insights } from '../analysis'
 import { PhotoImg } from './Photos'
+import { Report } from './Report'
 import { ASPECTS, aspectById, byDate, changeTotals, overview, previousPhoto, verdict, zoneById, zoneTotals } from '../stats'
 
 const RANGES = [['7 j', 7], ['30 j', 30], ['90 j', 90], ['Tout', null]] as const
@@ -11,6 +12,7 @@ const pct = (r: number) => `${Math.round(r * 100)} %`
 export function Stats() {
   const { state } = useGlow()
   const [range, setRange] = useState<number | null>(30)
+  const [report, setReport] = useState(false)
   const o = useMemo(() => overview(state, range), [state, range])
   const since = range ? addDays(today(), -(range - 1)) : ''
   const totals = changeTotals(state.photos, since)
@@ -32,9 +34,12 @@ export function Stats() {
         {RANGES.map(([l, n]) => <button key={l} role="tab" aria-selected={range === n} className={range === n ? 'on' : ''} onClick={() => setRange(n)}>{l}</button>)}
       </div>
 
+      <button className="ghost" onClick={() => setReport(true)}>📄 Rapport à partager (dermato, mois…)</button>
+      {report && <Report onClose={() => setReport(false)} />}
+
       <div className="tiles">
         <div className="tile"><b>{pct(o.ratio)}</b><small>soins faits</small></div>
-        <div className="tile"><b>{o.perfect}</b><small>journée{o.perfect > 1 ? 's' : ''} parfaite{o.perfect > 1 ? 's' : ''} / {o.days}</small></div>
+        <div className="tile"><b>{o.perfect}</b><small>journée{o.perfect > 1 ? 's' : ''} parfaite{o.perfect > 1 ? 's' : ''} / {o.days}{o.offDays ? ` (dont ${o.offDays} off)` : ''}</small></div>
         <div className="tile"><b>🔥 {streak(state)}</b><small>série en cours · {completeDays(state)} parfaites au total</small></div>
         <div className="tile"><b>{o.skinAvg ? o.skinAvg.toFixed(1).replace('.', ',') : '–'}<small> /5</small></b><small>état de peau moyen{o.stressAvg ? ` · stress ${o.stressAvg.toFixed(1).replace('.', ',')}/5` : ''}</small></div>
       </div>

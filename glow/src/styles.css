@@ -402,3 +402,26 @@ form.row .ghost { margin-top: 0; }
 .chk.on { background: var(--accent-soft); border-color: var(--accent); }
 .cmpbtn { position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .45); color: #fff; font-size: 14px; cursor: pointer; }
 .cmpbtn.on { background: var(--accent); }
+
+.pausebtn { display: block; margin: 0 auto 10px; font-weight: 800; }
+.card.pause.on { background: var(--sage); border-color: var(--sage-d); }
+
+.lbl.sm { font-weight: 700; color: var(--muted); margin: 8px 0 4px; }
+.warn { color: #c0392b; font-weight: 800; }
+:root[data-theme='dark'] .warn { color: #ff9b8f; }
+.mini.irr { background: #ffe0dc; } .mini.act { background: var(--sage); }
+.ingr-list { word-break: break-word; }
+.life, .ingr { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 4px; }
+
+.toast-btn { margin-left: 10px; border: 0; border-radius: 999px; padding: 5px 12px; background: var(--accent); color: #fff; font-weight: 800; font-family: inherit; cursor: pointer; }
+
+.reportview .rep { margin: 0 12px; background: #fff; color: #4a3a2e; border-radius: 16px; padding: 16px; }
+.reportview .rep h1 { font-size: 22px; }
+.reportview .rep table { font-size: 13px; }
+.repbtns { margin: 12px; flex-wrap: wrap; }
+@media print {
+  body * { visibility: hidden !important; }
+  .reportview .rep, .reportview .rep * { visibility: visible !important; }
+  .reportview { position: static; overflow: visible; }
+  .reportview .rep { position: absolute; left: 0; top: 0; width: 100%; margin: 0; }
+}

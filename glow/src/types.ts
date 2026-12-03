@@ -13,6 +13,15 @@ export interface Product {
   category?: Category
   /** étape de routine (voir steps.ts) */
   step?: string
+  /** date d'ajout (ISO) */
+  addedOn?: string
+  /** date d'ouverture (ISO) et durée après ouverture en mois (PAO) */
+  openedOn?: string
+  paoMonths?: number
+  /** date limite d'utilisation imprimée sur l'emballage (ISO) */
+  bestBefore?: string
+  /** terminé / jeté : n'est plus suivi */
+  finished?: boolean
 }
 
 export interface Task {
@@ -38,7 +47,18 @@ export interface SkinEntry {
   stress?: 1 | 2 | 3 | 4 | 5
   tags: string[]
   note: string
+  /** sommeil : 1 = moins de 6 h … 4 = 8 h et plus */
+  sleep?: 1 | 2 | 3 | 4
+  /** eau : 1 = moins d'1 L … 4 = 2 L et plus */
+  water?: 1 | 2 | 3 | 4
+  /** habitudes de la veille/du jour : Sucre, Laitages, Alcool… */
+  habits?: string[]
 }
+
+/** Pause : jours off (repos, maladie, voyage) qui ne cassent pas la série. */
+export interface Pause { from: string; to: string; kind: 'rest' | 'sick' | 'travel' }
+
+export interface BackupInfo { auto: boolean; lastAt: string; lastNote: string; includePhotos: boolean }
 
 export interface Reminder {
   id: string
@@ -58,6 +78,8 @@ export interface Profile {
   goals: string[]
   /** problématiques de peau (plusieurs possibles) */
   concerns: string[]
+  /** ingrédients à éviter (mots-clés ou familles) */
+  avoid: string[]
   cycleTracking: boolean
   onboarded: boolean
 }
@@ -121,4 +143,6 @@ export interface State {
   /** quêtes réclamées : id -> XP gagnés */
   claimed: Record<string, number>
   pet: Pet
+  pauses: Pause[]
+  backup: BackupInfo
 }

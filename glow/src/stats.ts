@@ -1,4 +1,4 @@
-import { addDays, dayStats, dueOccurrences, isOccDone, today, weekStart } from './game'
+import { addDays, dayStats, dueOccurrences, isOccDone, pauseOn, today, weekStart } from './game'
 import type { Category, PhotoMeta, State } from './types'
 
 /** Aspects de la peau comparables d'une photo à l'autre (mêmes noms que les problématiques). */
@@ -56,6 +56,7 @@ export function verdict(p: PhotoMeta): 'better' | 'worse' | 'same' | null {
 
 export interface Overview {
   days: number
+  offDays: number
   perfect: number
   ratio: number
   byCategory: { category: Category; ratio: number; done: number; due: number }[]
@@ -70,11 +71,12 @@ export function overview(state: State, nDays: number | null): Overview {
   const end = today()
   const first = nDays ? addDays(end, -(nDays - 1)) : state.start
   const from = first < state.start ? state.start : first
-  let due = 0, done = 0, perfect = 0, days = 0
+  let due = 0, done = 0, perfect = 0, days = 0, offDays = 0
   const cat: Record<string, { due: number; done: number }> = { skin: { due: 0, done: 0 }, teeth: { due: 0, done: 0 }, shower: { due: 0, done: 0 }, hair: { due: 0, done: 0 } }
   const wk = new Map<string, { due: number; done: number }>()
   for (let d = from; d <= end; d = addDays(d, 1)) {
     days++
+    if (pauseOn(state, d)) offDays++
     const occ = dueOccurrences(state, d)
     const dn = occ.filter((o) => isOccDone(state, d, o))
     due += occ.length; done += dn.length
@@ -92,7 +94,7 @@ export function overview(state: State, nDays: number | null): Overview {
   for (const [, e] of entries) for (const t of e.tags) tagCount.set(t, (tagCount.get(t) ?? 0) + 1)
   const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null)
   return {
-    days, perfect, ratio: due ? done / due : 0,
+    days, offDays, perfect, ratio: due ? done / due : 0,
     byCategory: (Object.keys(cat) as Category[]).map((c) => ({ category: c, ratio: cat[c].due ? cat[c].done / cat[c].due : 0, done: cat[c].done, due: cat[c].due })).filter((c) => c.due > 0),
     weeks: [...wk.entries()].slice(-12).map(([start, v]) => ({ start, ratio: v.due ? v.done / v.due : 0, due: v.due })),
     skinAvg: avg(scores), stressAvg: avg(stress),

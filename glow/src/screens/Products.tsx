@@ -2,11 +2,12 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { uid, useGlow } from '../store'
 import { Scanner } from '../Scanner'
 import { CONCERNS } from '../rewards'
-import { CATEGORY_LABEL, SLOT_LABEL, describeFreq } from '../game'
+import { CATEGORY_LABEL, SLOT_LABEL, describeFreq, today } from '../game'
 import { ChipSelect, FrequencyPicker, type Freq } from '../ui'
 import { searchCatalog } from '../catalog'
 import { bankLookup, searchBank, useBank } from '../bank'
 import { inferCategory, inferStep, stepById, stepsFor } from '../steps'
+import { ConflictsCard, ProductBadges, ProductIngredients, ProductLife } from './ProductExtras'
 import { addProductToRoutine, genericDuplicates, mergeInto, patchTask, siblingTasks } from '../routine'
 import type { Category, Product, Slot, Task } from '../types'
 
@@ -117,6 +118,7 @@ function ProductCard({ p, open, onToggle }: { p: Product; open: boolean; onToggl
           {linked.length > 0
             ? linked.map((t) => <small key={t.id} className="ok">🗓 {describeFreq(t)}</small>)
             : <small>Pas encore dans ta routine</small>}
+          <ProductBadges p={p} />
           {!!p.concerns?.length && <div className="concern-row">{p.concerns.map((c) => <span key={c} className="mini">{c}</span>)}</div>}
         </div>
         <button className="x" aria-label="Supprimer" onClick={() => update((s) => ({ ...s, products: s.products.filter((x) => x.id !== p.id), tasks: s.tasks.filter((t) => t.productId !== p.id) }))}>×</button>
@@ -135,6 +137,8 @@ function ProductCard({ p, open, onToggle }: { p: Product; open: boolean; onToggl
           <CategoryStep category={category} step={p.step} onChange={setMeta} />
           <p className="lbl">Problématiques ciblées</p>
           <ChipSelect options={concernOptions} value={p.concerns ?? []} onChange={setConcerns} />
+          <ProductLife p={p} />
+          <ProductIngredients p={p} />
           {host ? (
             <>
               <FrequencyPicker value={host} onChange={(f) => update((s) => patchTask(s, host.id, f))} />
@@ -261,7 +265,7 @@ export function Products() {
     if (!draft?.name?.trim()) return
     const p: Product = {
       id: uid(), name: draft.name.trim(), brand: draft.brand?.trim() ?? '', barcode: draft.barcode, image: draft.image,
-      ingredients: draft.ingredients, concerns: draft.concerns ?? [], category: draftCategory, step: draft.step,
+      ingredients: draft.ingredients, concerns: draft.concerns ?? [], category: draftCategory, step: draft.step, addedOn: today(),
     }
     update((s) => {
       const next = { ...s, products: [p, ...s.products], scans: draft.barcode ? s.scans + 1 : s.scans }
@@ -355,6 +359,7 @@ export function Products() {
       )}
 
       {state.products.length === 0 && !draft && <p className="center muted">Aucun produit pour l’instant. Cherche-en un ou scanne ton premier ✨</p>}
+      <ConflictsCard />
       {state.products.map((p) => <ProductCard key={p.id} p={p} open={openId === p.id} onToggle={() => setOpenId(openId === p.id ? null : p.id)} />)}
 
       {scanning && <Scanner onCode={handleCode} onClose={() => setScanning(false)} />}

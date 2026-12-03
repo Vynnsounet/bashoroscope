@@ -7,8 +7,9 @@ import { Companion } from './screens/Companion'
 import { Stats } from './screens/Stats'
 import { Me } from './screens/Me'
 import { Onboarding } from './Onboarding'
-import { useReminderScheduler } from './reminders'
+import { snooze, useReminderScheduler } from './reminders'
 import { isNative, syncNativeReminders } from './native'
+import { autoBackupNative, daysSince } from './backup'
 
 const TABS = [
   { id: 'today', label: 'Aujourd’hui', icon: '🌷' },
@@ -22,14 +23,33 @@ const TABS = [
 export function App() {
   const { state, update, replace } = useStoreProvider()
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('today')
-  const [toastMsg, setToastMsg] = useState('')
+  const [toastMsg, setToastMsg] = useState<{ msg: string; action?: { label: string; run: () => void } } | null>(null)
 
   useReminderScheduler(state)
 
   // Rappels natifs (Android) : resynchronisés à chaque modification
   useEffect(() => {
-    if (isNative()) syncNativeReminders(state.reminders, state.profile.mascotName || 'Mochi').catch(() => {})
-  }, [state.reminders, state.profile.mascotName])
+    if (isNative()) syncNativeReminders(state).catch(() => {})
+  }, [state.reminders, state.profile.mascotName, state.log, state.pauses, state.products, state.photos])
+
+  // Sauvegarde automatique (Android) : toutes les semaines, à l'ouverture
+  useEffect(() => {
+    if (!isNative() || !state.backup.auto || !state.profile.onboarded || daysSince(state.backup.lastAt) < 7) return
+    const t = setTimeout(() => {
+      autoBackupNative(state)
+        .then((where) => update((s) => ({ ...s, backup: { ...s.backup, lastAt: new Date().toISOString(), lastNote: `Enregistrée dans ${where}` } })))
+        .catch(() => update((s) => ({ ...s, backup: { ...s.backup, lastNote: 'La sauvegarde automatique a échoué (stockage indisponible)' } })))
+    }, 4000)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.backup.auto, state.profile.onboarded])
+
+  // « Dans 1 h » depuis une notification web
+  useEffect(() => {
+    const m = (e: MessageEvent) => { if (e.data?.type === 'snooze') snooze(e.data.label) }
+    navigator.serviceWorker?.addEventListener('message', m)
+    return () => navigator.serviceWorker?.removeEventListener('message', m)
+  }, [])
 
   // Thème clair/sombre + palette
   useEffect(() => {
@@ -43,14 +63,24 @@ export function App() {
 
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>
-    const on = (e: Event) => { setToastMsg((e as CustomEvent<string>).detail); clearTimeout(t); t = setTimeout(() => setToastMsg(''), 6000) }
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<string | { msg: string; action?: { label: string; run: () => void } }>).detail
+      setToastMsg(typeof d === 'string' ? { msg: d } : d)
+      clearTimeout(t)
+      t = setTimeout(() => setToastMsg(null), 7000)
+    }
     window.addEventListener('glow-toast', on)
     return () => window.removeEventListener('glow-toast', on)
   }, [])
 
   return (
     <Ctx.Provider value={{ state, update }}>
-      {toastMsg && <div className="toast" onClick={() => setToastMsg('')}>🔔 {toastMsg}</div>}
+      {toastMsg && (
+        <div className="toast" onClick={() => setToastMsg(null)}>
+          🔔 {toastMsg.msg}
+          {toastMsg.action && <button className="toast-btn" onClick={(e) => { e.stopPropagation(); toastMsg.action!.run(); }}>{toastMsg.action.label}</button>}
+        </div>
+      )}
       <main className="page">
         {tab === 'today' && <Today />}
         {tab === 'skin' && <Skin />}

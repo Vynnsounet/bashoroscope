@@ -1,37 +1,36 @@
 import { useEffect, useRef } from 'react'
-import { DAYS_SHORT, dueOccurrences, isOccDone, today } from './game'
+import { DAYS_SHORT, today } from './game'
+import { skipReminder } from './reminderRules'
 import type { Reminder, State } from './types'
 import { isNative } from './native'
 
 export const DAYS_FR = DAYS_SHORT
 const FIRED = 'glow-fired'
 
-export const toast = (msg: string) => window.dispatchEvent(new CustomEvent('glow-toast', { detail: msg }))
+export interface ToastAction { label: string; run: () => void }
+export const toast = (msg: string, action?: ToastAction) => window.dispatchEvent(new CustomEvent('glow-toast', { detail: { msg, action } }))
+
+const SNOOZE = 'glow-snoozed'
+interface Snoozed { label: string; at: number }
+const readSnoozes = (): Snoozed[] => { try { return JSON.parse(localStorage.getItem(SNOOZE) || '[]') } catch { return [] } }
+/** Reporte un rappel dans `min` minutes (appli ouverte). */
+export function snooze(label: string, min = 60) {
+  try { localStorage.setItem(SNOOZE, JSON.stringify([...readSnoozes(), { label, at: Date.now() + min * 60000 }])) } catch { /* ignore */ }
+  toast(`D’accord, je te le rappelle dans ${min === 60 ? '1 h' : `${min} min`} ⏰`)
+}
 
 export const notifSupported = () => typeof window !== 'undefined' && 'Notification' in window
 
-export async function showNotif(title: string, body: string) {
+export async function showNotif(title: string, body: string, snoozable = true) {
   if (!notifSupported() || Notification.permission !== 'granted') return false
   try {
     const reg = await navigator.serviceWorker?.getRegistration()
-    if (reg) await reg.showNotification(title, { body, icon: './icon-192.png', badge: './icon-192.png', tag: 'glow' })
+    if (reg) await reg.showNotification(title, { body, icon: './icon-192.png', badge: './icon-192.png', tag: 'glow', data: { label: body }, ...(snoozable ? { actions: [{ action: 'snooze', title: 'Dans 1 h' }] } : {}) } as NotificationOptions)
     else new Notification(title, { body, icon: './icon-192.png' })
     return true
   } catch {
     return false
   }
-}
-
-function skip(state: State, r: Reminder, date: string): boolean {
-  if (r.kind === 'morning' || r.kind === 'evening') {
-    const due = dueOccurrences(state, date).filter((o) => o.slot === r.kind)
-    return due.length > 0 && due.every((o) => isOccDone(state, date, o))
-  }
-  if (r.kind === 'photo') {
-    const d = new Date(date + 'T12:00')
-    return state.photos.some((p) => (d.getTime() - new Date(p.date + 'T12:00').getTime()) / 86400000 < 6)
-  }
-  return false
 }
 
 function check(state: State) {
@@ -48,10 +47,21 @@ function check(state: State) {
     if (mins < t || mins - t > 180 || fired[r.id] === date) continue
     fired[r.id] = date
     changed = true
-    if (skip(state, r, date)) continue
+    if (skipReminder(state, r, date)) continue
     const title = `${state.profile.mascotName || 'Mochi'} 🌷`
-    if (document.visibilityState === 'visible') toast(`${title} ${r.label}`)
+    if (document.visibilityState === 'visible') toast(`${title} ${r.label}`, { label: 'Dans 1 h', run: () => snooze(r.label) })
     else showNotif(title, r.label)
+  }
+  // rappels reportés
+  const snoozes = readSnoozes()
+  if (snoozes.some((x) => x.at <= Date.now())) {
+    const due = snoozes.filter((x) => x.at <= Date.now())
+    try { localStorage.setItem(SNOOZE, JSON.stringify(snoozes.filter((x) => x.at > Date.now()))) } catch { /* ignore */ }
+    for (const x of due) {
+      const title = `${state.profile.mascotName || 'Mochi'} 🌷`
+      if (document.visibilityState === 'visible') toast(`${title} ${x.label}`, { label: 'Encore 1 h', run: () => snooze(x.label) })
+      else showNotif(title, x.label)
+    }
   }
   if (changed) try { localStorage.setItem(FIRED, JSON.stringify(fired)) } catch { /* ignore */ }
 }
@@ -63,6 +73,9 @@ export function useReminderScheduler(state: State) {
   useEffect(() => {
     if (isNative()) return // en natif, les rappels sont programmés côté Android
     const tick = () => check(ref.current)
+    // ouverture depuis une notification web (« Dans 1 h »)
+    const q = new URLSearchParams(location.search).get('snooze')
+    if (q) { snooze(q); history.replaceState(null, '', location.pathname) }
     const first = setTimeout(tick, 800) // laisse le temps à l'interface d'écouter les toasts
     const i = setInterval(tick, 20000)
     document.addEventListener('visibilitychange', tick)

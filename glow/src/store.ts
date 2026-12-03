@@ -30,7 +30,7 @@ export const initialState = (): State => ({
   log: {},
   skin: {},
   scans: 0,
-  profile: { name: '', mascotName: 'Mochi', skinType: '', goals: [], concerns: [], cycleTracking: false, onboarded: false },
+  profile: { name: '', mascotName: 'Mochi', skinType: '', goals: [], concerns: [], avoid: [], cycleTracking: false, onboarded: false },
   settings: { theme: 'auto', palette: 'peach', equipped: { head: 'none', face: 'none', body: 'none', hold: 'none', fx: 'none' } },
   reminders: [],
   cycle: { starts: [], length: 28, period: 5 },
@@ -40,6 +40,8 @@ export const initialState = (): State => ({
     species: 'bunny', fur: 'cream', owned: [], bonus: 0, spent: 0, bondXp: 0, adopted: today(), lastGift: '', day: '', petsToday: 0, fedToday: 0,
     room: { wall: 'cream', rug: 'none', decor: [] }, memories: [],
   },
+  pauses: [],
+  backup: { auto: true, lastAt: '', lastNote: '', includePhotos: true },
 })
 
 /** Fusionne des données sauvegardées (éventuellement anciennes) avec les valeurs par défaut. */
@@ -65,8 +67,10 @@ export function normalize(p: Partial<State> | null | undefined): State {
     profile: { ...b.profile, ...p.profile },
     settings: { ...b.settings, ...p.settings, equipped: { ...b.settings.equipped, ...p.settings?.equipped } },
     cycle: { ...b.cycle, ...p.cycle },
-    products: (p.products ?? b.products).map((x) => ({ ...x, step: reStep(x.step, x.id, x.name, x.brand) })),
+    products: (p.products ?? b.products).map((x) => ({ ...x, step: reStep(x.step, x.id, x.name, x.brand), addedOn: x.addedOn ?? p.start })),
     reminders: p.reminders ?? [],
+    pauses: p.pauses ?? [],
+    backup: { ...b.backup, ...p.backup },
     photos: p.photos ?? [],
     claimed: p.claimed ?? {},
     pet: { ...b.pet, adopted: p.start ?? b.pet.adopted, ...p.pet, room: { ...b.pet.room, ...p.pet?.room }, owned: p.pet?.owned ?? [], memories: p.pet?.memories ?? [] },
