@@ -475,3 +475,10 @@ img.pimg { background: #fff; }
 .pd-hero input:focus { border-bottom-color: var(--accent); }
 .pdetail .card, .addsheet .card { margin: 0; }
 .or { text-align: center; color: var(--muted); font-weight: 800; font-size: 12px; margin: 10px 0 2px; }
+
+.daynav { display: flex; align-items: center; gap: 8px; background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 6px; margin: 10px 0; }
+.daynav > button:not(.ghost) { all: unset; cursor: pointer; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--bg); font-size: 24px; font-weight: 800; color: var(--accent-d); }
+.daynav > button:disabled { opacity: .3; cursor: default; }
+.daynav .grow { text-align: center; text-transform: capitalize; }
+.daynav small { display: block; color: var(--muted); font-weight: 700; font-size: 11px; text-transform: none; }
+.daynav .ghost { width: auto; margin: 0; }

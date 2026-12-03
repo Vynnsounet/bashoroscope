@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGlow } from '../store'
-import { SLOT_ORDER, SLOT_TITLE, pauseOn, addDays, dayStats, describeFreq, dueOccurrences, isOccDone, levelFloor, levelFor, streak, today, totalXp, CATEGORY_LABEL, type Occ } from '../game'
+import { SLOT_ORDER, SLOT_TITLE, pauseOn, addDays, parse, dayStats, describeFreq, dueOccurrences, isOccDone, levelFloor, levelFor, streak, today, totalXp, CATEGORY_LABEL, type Occ } from '../game'
 import { Scene } from '../Scene'
 import type { Mood } from '../Mascot'
 import { addBond, awayDays, bondLevel, eventFor, reactTo, rolled, seasonOf, speech, timeOfDay, type Doing } from '../companion'
@@ -22,7 +22,11 @@ const COMEBACK = [
 export function Today() {
   const { state, update } = useGlow()
   const [pops, setPops] = useState<{ id: string; k: number }[]>([])
-  const date = today()
+  const real = today()
+  const [viewed, setViewed] = useState(real)
+  const date = viewed > real ? real : viewed
+  const isToday = date === real
+  const lateNight = isToday && new Date().getHours() < 5
   const due = dueOccurrences(state, date)
   const stats = dayStats(state, date)
   const xp = totalXp(state)
@@ -44,7 +48,7 @@ export function Today() {
   // Retour après une pause : message doux, jamais culpabilisant
   const yesterday = dayStats(state, addDays(date, -1))
   const hadActivity = Object.values(state.log).some((l) => l.length > 0)
-  const comeback = hadActivity && st === 0 && stats.done === 0 && date > state.start && !(yesterday.done > 0 && yesterday.ratio >= 0.5)
+  const comeback = isToday && hadActivity && st === 0 && stats.done === 0 && date > state.start && !(yesterday.done > 0 && yesterday.ratio >= 0.5)
   const now = new Date()
   const greeting = speech({ mascot, user: name0, tod, season: seasonOf(now), event: eventFor(state.pet, now), ratio: stats.ratio, due: due.length, streak: st, bond: bondLevel(state.pet.bondXp).level, away: awayDays(state), hour: now.getHours() }, now.getDate() + now.getHours())
   const hint = COMEBACK[new Date().getDate() % COMEBACK.length]
@@ -68,12 +72,12 @@ export function Today() {
       clearTimeout(rt.current)
       rt.current = setTimeout(() => setReact(null), 3200)
       const perfect = due.length > 0 && stats.done + 1 === due.length
-      update((s) => ({ ...s, pet: addBond(rolled(s.pet), perfect ? 6 : 1) }))
-      if (due.length > 0 && stats.done + 1 === due.length) toast(`Journée parfaite ! +20 XP bonus 🎉`)
+      if (isToday) update((s) => ({ ...s, pet: addBond(rolled(s.pet), perfect ? 6 : 1) }))
+      if (perfect) toast(`Journée parfaite ! +20 XP bonus 🎉`)
     }
   }
 
-  const dateLabel = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const dateLabel = parse(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
   const name = state.profile.name
 
   return (
@@ -99,7 +103,17 @@ export function Today() {
         <p className="muted small">{xp - lo} / {hi - lo} XP vers le niveau {lvl + 1}</p>
       </header>
 
-      <PauseCard />
+      <nav className="daynav" aria-label="Choisir le jour">
+        <button onClick={() => setViewed(addDays(date, -1))} disabled={date <= addDays(state.start, -7)} aria-label="Jour précédent">‹</button>
+        <span className="grow"><b>{isToday ? 'Aujourd’hui' : date === addDays(real, -1) ? 'Hier' : dateLabel}</b>{!isToday && <small>Tu notes ce que tu as fait ce jour-là</small>}</span>
+        {!isToday && <button className="ghost sm" onClick={() => setViewed(real)}>Aujourd’hui</button>}
+        <button onClick={() => setViewed(addDays(date, 1))} disabled={isToday} aria-label="Jour suivant">›</button>
+      </nav>
+      {lateNight && (
+        <p className="notice">🌙 Il est tard : tu veux noter ta routine sur <b>hier</b> ? <button className="link" onClick={() => setViewed(addDays(real, -1))}>Aller à hier</button></p>
+      )}
+
+      {isToday && <PauseCard />}
 
       {Object.keys(state.log).length > 14 && daysSince(state.backup.lastAt) > 21 && !(isNative() && state.backup.auto && state.backup.lastNote.startsWith('Enregistrée')) && (
         <p className="notice">💾 Pas de sauvegarde depuis longtemps. <button className="link" onClick={() => manualBackup(state).then(() => update((s) => ({ ...s, backup: { ...s.backup, lastAt: new Date().toISOString(), lastNote: 'Sauvegarde manuelle.' } }))).catch(() => {})}>Sauvegarder maintenant</button></p>
