@@ -77,3 +77,33 @@ export function addProductToRoutine(s: State, p: Product, freq: Freq, replaceIds
   const tasks = [...rest.slice(0, Math.min(at, rest.length)), task, ...rest.slice(Math.min(at, rest.length))]
   return { ...s, tasks, log: replaced.length ? rekeyLog(s.log, replaced, task) : s.log }
 }
+
+/** Monte/descend un produit dans la liste visible (`scope` = ids dans l'ordre affiché). Ses soins suivent, donc l'ordre du jour aussi. */
+export function moveProduct(s: State, id: string, dir: -1 | 1, scope: string[]): State {
+  const i = scope.indexOf(id)
+  const other = scope[i + dir]
+  if (i < 0 || !other) return s
+  const products = [...s.products]
+  const ia = products.findIndex((p) => p.id === id), ib = products.findIndex((p) => p.id === other)
+  ;[products[ia], products[ib]] = [products[ib], products[ia]]
+  const tasks = [...s.tasks]
+  const ta = tasks.findIndex((t) => t.productId === id), tb = tasks.findIndex((t) => t.productId === other)
+  if (ta >= 0 && tb >= 0) [tasks[ta], tasks[tb]] = [tasks[tb], tasks[ta]]
+  return { ...s, products, tasks }
+}
+
+/** Déplace un soin avant/après le soin voisin qui partage un de ses moments de la journée. */
+export function moveTask(s: State, id: string, dir: -1 | 1): State {
+  const i = s.tasks.findIndex((t) => t.id === id)
+  if (i < 0) return s
+  const me = s.tasks[i]
+  for (let j = i + dir; j >= 0 && j < s.tasks.length; j += dir) {
+    const o = s.tasks[j]
+    if (o.slots.some((x) => me.slots.includes(x)) || o.slots.includes('any') || me.slots.includes('any')) {
+      const tasks = [...s.tasks]
+      ;[tasks[i], tasks[j]] = [tasks[j], tasks[i]]
+      return { ...s, tasks }
+    }
+  }
+  return s
+}

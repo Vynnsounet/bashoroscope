@@ -117,7 +117,7 @@ export function Stats() {
                 const ch = Object.entries(p.changes ?? {})
                 return (
                   <li key={p.id}>
-                    <PhotoImg id={prev.id} className="thumb" /><PhotoImg id={p.id} className="thumb" />
+                    <PhotoImg id={prev.id} className="cthumb" /><PhotoImg id={p.id} className="cthumb" />
                     <span className="grow">
                       <b>{label(prev.date)} → {label(p.date)}</b>
                       <small>{ch.length ? ch.map(([a, d]) => `${d === 1 ? '👍' : '👎'} ${aspectById(a)?.label ?? a}`).join(' · ') : 'Rien de particulier'}</small>
