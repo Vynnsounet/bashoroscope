@@ -9,7 +9,7 @@ import { bankLookup, searchBank, useBank } from '../bank'
 import { inferCategory, inferStep, stepById, stepsFor } from '../steps'
 import { ConflictsCard, ProductBadges, ProductIngredients, ProductLife } from './ProductExtras'
 import { lifeOf } from '../lifespan'
-import { addProductToRoutine, genericDuplicates, mergeInto, moveProduct, patchTask, siblingTasks } from '../routine'
+import { addProductToRoutine, genericDuplicates, mergeInto, moveProduct, patchTask } from '../routine'
 import type { Category, Product, Slot, Task } from '../types'
 
 /* ---------- Base de produits en ligne (Open Beauty Facts) ---------- */
@@ -101,32 +101,44 @@ const CAT_NAME: Record<Category, string> = { skin: 'Skincare', shower: 'Douche',
 function ProductDetail({ p, onClose }: { p: Product; onClose: () => void }) {
   const { state, update } = useGlow()
   const linked = state.tasks.filter((t) => t.productId === p.id)
-  const host = linked[0]
   const [freq, setFreq] = useState<Freq>({ slots: ['morning'], everyDays: 1 })
+  const [adding, setAdding] = useState(false)
   const [replace, setReplace] = useState(true)
   const category = p.category ?? 'skin'
+  const [use, setUse] = useState<{ category: Category; step?: string }>({ category, step: p.step })
   const concernOptions = [...new Set([...CONCERNS, ...state.profile.concerns])]
   const patchP = (patch: Partial<Product>) => update((s) => ({ ...s, products: s.products.map((x) => (x.id === p.id ? { ...x, ...patch } : x)) }))
 
-  const dupes = host ? [...genericDuplicates(state, p.step, host.slots, [host.id]), ...siblingTasks(state, p.id, host.id)] : []
-  const newDupes = !host ? genericDuplicates(state, p.step, freq.slots) : []
+  const newDupes = genericDuplicates(state, use.step, freq.slots)
+  const showForm = adding || linked.length === 0
 
+  const startAdding = () => {
+    const other = (Object.keys(CATEGORY_LABEL) as Category[]).find((c) => c !== category && !linked.some((t) => t.category === c))
+    setUse(other ? { category: other, step: undefined } : { category, step: undefined })
+    setFreq({ slots: ['morning'], everyDays: 1 })
+    setAdding(true)
+  }
   const setMeta = (c: Category, step?: string) => {
     const st = stepById(step)
     update((s) => ({
       ...s,
       products: s.products.map((x) => (x.id === p.id ? { ...x, category: c, step } : x)),
-      tasks: s.tasks.map((t) => (t.productId === p.id ? { ...t, category: c, step, emoji: st?.emoji ?? t.emoji } : t)),
+      // seuls les soins qui suivaient l'usage principal sont mis à jour
+      tasks: s.tasks.map((t) => (t.productId === p.id && t.category === category && t.step === p.step ? { ...t, category: c, step, emoji: st?.emoji ?? t.emoji } : t)),
     }))
+  }
+  const setTaskUse = (id: string, c: Category, step?: string) => {
+    const st = stepById(step)
+    update((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, category: c, step, emoji: st?.emoji ?? t.emoji } : t)) }))
   }
   const rename = (patch: { name?: string; brand?: string }) =>
     update((s) => ({
       ...s,
       products: s.products.map((x) => (x.id === p.id ? { ...x, ...patch } : x)),
-      tasks: patch.name !== undefined ? s.tasks.map((t) => (t.productId === p.id ? { ...t, label: patch.name! } : t)) : s.tasks,
+      tasks: patch.name !== undefined ? s.tasks.map((t) => (t.productId === p.id ? { ...t, label: t.label.startsWith(p.name) ? patch.name! + t.label.slice(p.name.length) : t.label } : t)) : s.tasks,
     }))
   const remove = () => {
-    if (!confirm('Supprimer ce produit (et son soin dans ta routine) ?')) return
+    if (!confirm('Supprimer ce produit (et ses soins dans ta routine) ?')) return
     update((s) => ({ ...s, products: s.products.filter((x) => x.id !== p.id), tasks: s.tasks.filter((t) => t.productId !== p.id) }))
     onClose()
   }
@@ -150,25 +162,36 @@ function ProductDetail({ p, onClose }: { p: Product; onClose: () => void }) {
           </div>
         </div>
 
-        {dupes.length > 0 && host && (
-          <div className="dupe">
-            <b>⚠️ Doublon dans ta routine</b>
-            <p>Même étape : {dupes.map(describeTask).join(', ')}.</p>
-            <button className="primary" onClick={() => update((s) => mergeInto(s, host.id, dupes.map((t) => t.id)))}>Fusionner dans ce produit</button>
-            <small>Le produit prend leur place et ton historique est conservé.</small>
-          </div>
-        )}
-
         <section className="card">
-          <h2>🗓 Dans ma routine</h2>
-          {host ? (
-            <>
-              <FrequencyPicker value={host} onChange={(f) => update((s) => patchTask(s, host.id, f))} />
-              <button className="link danger" onClick={() => update((s) => ({ ...s, tasks: s.tasks.filter((x) => x.productId !== p.id) }))}>Retirer de ma routine</button>
-            </>
-          ) : (
-            <>
-              <p className="muted small">Ce produit n’est pas encore dans ta routine.</p>
+          <h2>🗓 Utilisations dans ma routine</h2>
+          {linked.length === 0 && <p className="muted small">Ce produit n’est pas encore dans ta routine.</p>}
+          {linked.map((t) => {
+            const dupes = genericDuplicates(state, t.step, t.slots, [t.id])
+            return (
+              <div key={t.id} className="usage">
+                <div className="usage-head">
+                  <b>{t.emoji} {stepById(t.step)?.label ?? CATEGORY_LABEL[t.category]}</b>
+                  <span className="chip2">{t.category === 'skin' ? 'Visage & corps' : CATEGORY_LABEL[t.category]}</span>
+                </div>
+                <CategoryStep category={t.category} step={t.step} onChange={(c, st) => setTaskUse(t.id, c, st)} />
+                <FrequencyPicker value={t} onChange={(f) => update((s) => patchTask(s, t.id, f))} />
+                {dupes.length > 0 && (
+                  <div className="dupe">
+                    <b>⚠️ Doublon dans ta routine</b>
+                    <p>Même étape : {dupes.map(describeTask).join(', ')}.</p>
+                    <button className="primary" onClick={() => update((s) => mergeInto(s, t.id, dupes.map((d) => d.id)))}>Fusionner dans cette utilisation</button>
+                  </div>
+                )}
+                <button className="link danger" onClick={() => update((s) => ({ ...s, tasks: s.tasks.filter((x) => x.id !== t.id) }))}>Retirer cette utilisation</button>
+              </div>
+            )
+          })}
+
+          {showForm ? (
+            <div className="usage new">
+              <b>{linked.length ? '＋ Nouvelle utilisation' : 'Ajouter à ma routine'}</b>
+              {linked.length > 0 && <p className="muted small">Ex. un sérum à la fois pour le visage et pour les cheveux.</p>}
+              <CategoryStep category={use.category} step={use.step} onChange={(c, st) => setUse({ category: c, step: st })} />
               <FrequencyPicker value={freq} onChange={setFreq} />
               {newDupes.length > 0 && (
                 <label className="check-row">
@@ -176,13 +199,18 @@ function ProductDetail({ p, onClose }: { p: Product; onClose: () => void }) {
                   <span>Remplacer {newDupes.map(describeTask).join(', ')} <small>(même étape, historique conservé)</small></span>
                 </label>
               )}
-              <button className="primary" onClick={() => update((s) => addProductToRoutine(s, p, freq, replace ? newDupes.map((t) => t.id) : []))}>Ajouter à ma routine</button>
-            </>
+              <div className="row">
+                <button className="primary" onClick={() => { update((s) => addProductToRoutine(s, p, freq, replace ? newDupes.map((t) => t.id) : [], use)); setAdding(false) }}>Ajouter</button>
+                {linked.length > 0 && <button className="ghost" onClick={() => setAdding(false)}>Annuler</button>}
+              </div>
+            </div>
+          ) : (
+            <button className="ghost" onClick={startAdding}>＋ Ajouter une utilisation</button>
           )}
         </section>
 
         <section className="card">
-          <h2>🏷️ Classement</h2>
+          <h2>🏷️ Classement du produit</h2>
           <CategoryStep category={category} step={p.step} onChange={setMeta} />
           <p className="lbl">Problématiques ciblées</p>
           <ChipSelect options={concernOptions} value={p.concerns ?? []} onChange={(concerns) => patchP({ concerns })} />
@@ -414,7 +442,7 @@ function ProductRow({ p, onOpen, reorder, first, last, onMove }: { p: Product; o
           <small>{p.brand || 'Marque inconnue'}</small>
           <span className="chiprow">
             {stepById(p.step) && <span className="chip2">{stepById(p.step)!.label}</span>}
-            {linked.length > 0 ? linked.map((t) => <span key={t.id} className="chip2 on">🗓 {describeFreq(t)}</span>) : <span className="chip2 off">Hors routine</span>}
+            {linked.length > 0 ? linked.map((t) => <span key={t.id} className="chip2 on">{linked.length > 1 ? `${t.emoji} ` : '🗓 '}{describeFreq(t)}</span>) : <span className="chip2 off">Hors routine</span>}
           </span>
         </span>
         {!reorder && <span className="chev">›</span>}
@@ -436,9 +464,10 @@ export function Products() {
   const [openId, setOpenId] = useState<string | null>(null)
   const [reorder, setReorder] = useState(false)
 
-  const list = state.products.filter((p) => tab === 'all' || (p.category ?? 'skin') === tab)
+  const inTab = (p: Product, t: Tab) => t === 'all' || (p.category ?? 'skin') === t || state.tasks.some((k) => k.productId === p.id && k.category === t)
+  const list = state.products.filter((p) => inTab(p, tab))
   const ids = list.map((p) => p.id)
-  const count = (t: Tab) => state.products.filter((p) => t === 'all' || (p.category ?? 'skin') === t).length
+  const count = (t: Tab) => state.products.filter((p) => inTab(p, t)).length
   const inRoutine = state.products.filter((p) => state.tasks.some((t) => t.productId === p.id)).length
   const open = state.products.find((p) => p.id === openId)
 

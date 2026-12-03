@@ -1,6 +1,6 @@
 import { baseId, occKey, SLOT_ORDER } from './game'
 import { stepById, CATEGORY_EMOJI } from './steps'
-import type { Product, Slot, State, Task } from './types'
+import type { Category, Product, Slot, State, Task } from './types'
 
 export type Freq = Pick<Task, 'slots' | 'everyDays' | 'weekdays' | 'timesPerWeek'>
 export const uid = () => Math.random().toString(36).slice(2, 9)
@@ -64,11 +64,13 @@ export function mergeInto(s: State, hostId: string, absorbIds: string[]): State 
 }
 
 /** Ajoute un produit à la routine. Les soins génériques listés dans `replaceIds` sont remplacés (historique repris). */
-export function addProductToRoutine(s: State, p: Product, freq: Freq, replaceIds: string[]): State {
-  const step = stepById(p.step)
-  const category = step?.category ?? p.category ?? 'skin'
+export function addProductToRoutine(s: State, p: Product, freq: Freq, replaceIds: string[], use?: { category: Category; step?: string }): State {
+  const stepId = use ? use.step : p.step
+  const step = stepById(stepId)
+  const category = step?.category ?? use?.category ?? p.category ?? 'skin'
+  const extra = s.tasks.some((t) => t.productId === p.id) && step
   const task: Task = {
-    id: uid(), label: p.name, emoji: step?.emoji ?? CATEGORY_EMOJI[category], category, step: p.step,
+    id: uid(), label: extra ? `${p.name} · ${step.label}` : p.name, emoji: step?.emoji ?? CATEGORY_EMOJI[category], category, step: stepId,
     productId: p.id, ...freq, slots: sortSlots(freq.slots),
   }
   const replaced = s.tasks.filter((t) => replaceIds.includes(t.id))
