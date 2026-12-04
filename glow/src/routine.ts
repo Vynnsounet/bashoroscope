@@ -109,3 +109,12 @@ export function moveTask(s: State, id: string, dir: -1 | 1): State {
   }
   return s
 }
+
+/** Échange deux soins dans l'ordre de la routine (l'ordre d'affichage de chaque moment de la journée en découle). */
+export function swapTasks(s: State, a: string, b: string): State {
+  const ia = s.tasks.findIndex((t) => t.id === a), ib = s.tasks.findIndex((t) => t.id === b)
+  if (ia < 0 || ib < 0 || ia === ib) return s
+  const tasks = [...s.tasks]
+  ;[tasks[ia], tasks[ib]] = [tasks[ib], tasks[ia]]
+  return { ...s, tasks }
+}

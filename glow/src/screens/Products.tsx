@@ -495,7 +495,7 @@ export function Products() {
 
       {list.length > 1 && (
         <div className="orderbar">
-          <small className="muted">{reorder ? 'Utilise ▲ ▼ : l’ordre de ta routine suit.' : 'Ton ordre = l’ordre dans la routine'}</small>
+          <small className="muted">{reorder ? 'Utilise ▲ ▼ : l’ordre de ta routine suit.' : 'Ton ordre = l’ordre dans la routine (réglable aussi dans Aujourd’hui)'}</small>
           <button className={`ghost sm ${reorder ? 'on' : ''}`} onClick={() => setReorder(!reorder)}>{reorder ? '✓ Terminé' : '↕️ Réorganiser'}</button>
         </div>
       )}

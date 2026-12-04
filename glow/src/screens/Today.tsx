@@ -12,6 +12,7 @@ import { weeklyQuests } from '../quests'
 import { expiring } from '../lifespan'
 import { daysSince, manualBackup } from '../backup'
 import { isNative } from '../native'
+import { swapTasks } from '../routine'
 
 const COMEBACK = [
   'Pas de pression 🤍 Un petit soin suffit pour repartir : commence par les dents ou la douche.',
@@ -26,6 +27,7 @@ export function Today() {
   const [viewed, setViewed] = useState(real)
   const date = viewed > real ? real : viewed
   const isToday = date === real
+  const [order, setOrder] = useState(false)
   const lateNight = isToday && new Date().getHours() < 5
   const due = dueOccurrences(state, date)
   const stats = dayStats(state, date)
@@ -127,6 +129,13 @@ export function Today() {
         <p className="notice">🎯 {claimable} quête{claimable > 1 ? 's' : ''} à réclamer dans l’onglet Compagnon !</p>
       )}
 
+      {due.length > 1 && (
+        <div className="orderbar">
+          <small className="muted">{order ? 'Place tes soins dans l’ordre où tu les fais (▲ ▼).' : 'Coche dans l’ordre de ta routine'}</small>
+          <button className={`ghost sm ${order ? 'on' : ''}`} onClick={() => setOrder(!order)}>{order ? '✓ Terminé' : '↕️ Ordre'}</button>
+        </div>
+      )}
+
       {SLOT_ORDER.map((slot) => {
         const list = due.filter((o) => o.slot === slot)
         if (!list.length) return null
@@ -134,12 +143,12 @@ export function Today() {
           <section key={slot} className="card">
             <h2>{SLOT_TITLE[slot]}</h2>
             <ul className="tasks">
-              {list.map((o) => {
+              {list.map((o, i) => {
                 const t = o.task
                 const on = isOccDone(state, date, o)
                 const prod = state.products.find((p) => p.id === t.productId)
                 return (
-                  <li key={o.key}>
+                  <li key={o.key} className={order ? 'ordering' : ''}>
                     <button className={`task ${on ? 'done' : ''}`} onClick={() => toggle(o)}>
                       <span className="emoji">{t.emoji}</span>
                       <span className="grow">
@@ -149,6 +158,12 @@ export function Today() {
                       <span className="check">{on ? '✓' : ''}</span>
                       {pops.filter((p) => p.id === o.key).map((p) => <span key={p.k} className="pop">+10 ✨</span>)}
                     </button>
+                    {order && (
+                      <span className="mover h">
+                        <button disabled={i === 0} onClick={() => update((s) => swapTasks(s, t.id, list[i - 1].task.id))} aria-label="Monter">▲</button>
+                        <button disabled={i === list.length - 1} onClick={() => update((s) => swapTasks(s, t.id, list[i + 1].task.id))} aria-label="Descendre">▼</button>
+                      </span>
+                    )}
                   </li>
                 )
               })}
