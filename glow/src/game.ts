@@ -61,12 +61,34 @@ export function isDue(state: State, t: Task, date: string): boolean {
   return true
 }
 
+/** Étapes gardées en mode simplifié : l'essentiel (démaquiller/nettoyer, hydrater, SPF, dents, douche). */
+const ESSENTIAL = new Set(['makeup', 'cleanser', 'moisturizer', 'spf', 'toothpaste', 'showergel'])
+export const isEssential = (t: Task) => (t.step ? ESSENTIAL.has(t.step) : t.category === 'teeth' || t.category === 'shower')
+export const liteOn = (state: State, date: string) => state.lite.includes(date)
+
+/**
+ * Rotation des actifs : id du produit du jour, 'rest' pour une soirée de repos, null si la rotation est coupée.
+ * Se calcule depuis la date de début, donc un jour passé garde toujours la même réponse.
+ */
+export function rotationPick(state: State, date: string): string | 'rest' | null {
+  const r = state.rotation
+  const ids = r.order.filter((id) => state.products.some((p) => p.id === id && !p.finished))
+  if (!r.on || !ids.length) return null
+  const seq = r.rest ? [...ids, 'rest'] : ids
+  const n = diffDays(date, state.start)
+  return seq[((n % seq.length) + seq.length) % seq.length]
+}
+
 /** Occurrences du jour. Un soin non prévu ce jour-là n'apparaît que pour ce qui a déjà été coché. */
-export const dueOccurrences = (state: State, date: string): Occ[] =>
-  state.tasks.flatMap((t) => {
+export const dueOccurrences = (state: State, date: string): Occ[] => {
+  const pick = rotationPick(state, date)
+  const lite = liteOn(state, date)
+  return state.tasks.flatMap((t) => {
     const occs = t.slots.map((slot) => ({ task: t, slot, key: occKey(t, slot) }))
-    return !pauseOn(state, date) && isDue(state, t, date) ? occs : date < state.start ? [] : occs.filter((o) => isOccDone(state, date, o))
+    const skipped = (pick && t.productId && state.rotation.order.includes(t.productId) && t.productId !== pick) || (lite && !isEssential(t))
+    return !pauseOn(state, date) && !skipped && isDue(state, t, date) ? occs : date < state.start ? [] : occs.filter((o) => isOccDone(state, date, o))
   })
+}
 
 export function dayStats(state: State, date: string) {
   const due = dueOccurrences(state, date)
@@ -172,7 +194,7 @@ export function badges(state: State): Badge[] {
     { id: 'shower', emoji: '🫧', name: 'Bulle de fraîcheur', desc: '15 douches', got: countDone(state, 'shower') >= 15 },
     { id: 'photo', emoji: '📸', name: 'Souvenirs de peau', desc: '3 photos de suivi', got: state.photos.length >= 3 },
     { id: 'stress', emoji: '🧘', name: 'À l’écoute de moi', desc: '7 suivis de stress', got: Object.values(state.skin).filter((e) => e.stress).length >= 7 },
-    { id: 'quest', emoji: '🎯', name: 'Chasseuse de quêtes', desc: '3 quêtes réclamées', got: Object.keys(state.claimed).length >= 3 },
+    { id: 'quest', emoji: '🎯', name: 'Chasseuse de quêtes', desc: '3 quêtes réclamées', got: Object.keys(state.claimed).filter((k) => !k.startsWith('open:')).length >= 3 },
     { id: 'check', emoji: '📓', name: 'Journal de peau', desc: '7 check-ins', got: skinChecks >= 7 },
     { id: 'scan', emoji: '📷', name: 'Détective produits', desc: 'Scanner 3 produits', got: state.scans >= 3 },
   ]

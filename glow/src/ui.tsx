@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { DAYS_SHORT, SLOT_LABEL, SLOT_ORDER, describeFreq, perWeek } from './game'
-import type { Slot, Task } from './types'
+import type { Category, Slot, Task } from './types'
 
 /** Choix multiple de pastilles, avec possibilité d'ajouter ses propres valeurs. */
 export function ChipSelect({ options, value, onChange, custom }: { options: string[]; value: string[]; onChange: (v: string[]) => void; custom?: string }) {
@@ -118,4 +118,9 @@ export function FrequencyPicker({ value, onChange }: { value: Freq; onChange: (v
       <p className="freq-sum">🗓 {describeFreq(value)} {!value.timesPerWeek && <small>({pwText})</small>}</p>
     </div>
   )
+}
+
+/** Pastille d'icône : l'emoji de l'étape sur un fond pastel qui suit la catégorie (même look partout). */
+export function StepIcon({ emoji, category, size = 'md' }: { emoji: string; category: Category; size?: 'sm' | 'md' | 'lg' }) {
+  return <span className={`sicon ${size} cat-${category}`} aria-hidden>{emoji}</span>
 }

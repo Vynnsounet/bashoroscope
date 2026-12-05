@@ -10,6 +10,10 @@ import { Onboarding } from './Onboarding'
 import { snooze, useReminderScheduler } from './reminders'
 import { isNative, syncNativeReminders } from './native'
 import { autoBackupNative, daysSince } from './backup'
+import { StreakScreen } from './screens/StreakScreen'
+import { claimOpen, hasOpened, type OpenResult } from './streak'
+import { today } from './game'
+import { seasonOf } from './companion'
 
 const TABS = [
   { id: 'today', label: 'Aujourd’hui', icon: '🌷' },
@@ -25,7 +29,24 @@ export function App() {
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('today')
   const [toastMsg, setToastMsg] = useState<{ msg: string; action?: { label: string; run: () => void } } | null>(null)
 
+  const [opening, setOpening] = useState<OpenResult | null>(null)
+
   useReminderScheduler(state)
+
+  // Écran de série : première ouverture de la journée, à partir de 5 h du matin
+  useEffect(() => {
+    const check = () => {
+      if (!state.profile.onboarded || new Date().getHours() < 5 || hasOpened(state, today())) return
+      const c = claimOpen(state, today())
+      if (!c) return
+      update(() => c.state)
+      setOpening(c.result)
+    }
+    check()
+    document.addEventListener('visibilitychange', check)
+    return () => document.removeEventListener('visibilitychange', check)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.profile.onboarded, state.claimed])
 
   // Rappels natifs (Android) : resynchronisés à chaque modification
   useEffect(() => {
@@ -57,9 +78,10 @@ export function App() {
     if (state.settings.theme === 'auto') el.removeAttribute('data-theme')
     else el.dataset.theme = state.settings.theme
     el.dataset.palette = state.settings.palette
+    if (state.settings.seasonal) el.dataset.season = seasonOf(); else delete el.dataset.season
     const dark = state.settings.theme === 'dark' || (state.settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#2a2220' : '#fff4ea')
-  }, [state.settings.theme, state.settings.palette])
+  }, [state.settings.theme, state.settings.palette, state.settings.seasonal])
 
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>
@@ -98,6 +120,7 @@ export function App() {
         ))}
       </nav>
       {!state.profile.onboarded && <Onboarding />}
+      {opening && <StreakScreen result={opening} onClose={() => setOpening(null)} />}
     </Ctx.Provider>
   )
 }

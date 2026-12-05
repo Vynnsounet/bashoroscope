@@ -22,7 +22,17 @@ export interface Product {
   bestBefore?: string
   /** terminé / jeté : n'est plus suivi */
   finished?: boolean
+  /** prix payé (€) et durée d'utilisation estimée en mois : sert au budget */
+  price?: number
+  lastsMonths?: number
+  /** à racheter (liste de courses) */
+  toBuy?: boolean
 }
+
+/** Rotation des actifs : un seul produit « fort » par soir, à tour de rôle. */
+export interface Rotation { on: boolean; order: string[]; rest: boolean }
+
+export interface DayNote { text: string; mood?: 1 | 2 | 3 | 4 | 5 }
 
 export interface Task {
   id: string
@@ -110,6 +120,8 @@ export interface Pet {
 export interface Settings {
   theme: 'auto' | 'light' | 'dark'
   palette: string
+  /** thème qui suit les saisons */
+  seasonal: boolean
   equipped: Outfit
 }
 
@@ -145,4 +157,9 @@ export interface State {
   pet: Pet
   pauses: Pause[]
   backup: BackupInfo
+  /** jours en mode simplifié (routine réduite à l'essentiel) */
+  lite: string[]
+  rotation: Rotation
+  /** journal du jour : date -> note et humeur */
+  notes: Record<string, DayNote>
 }

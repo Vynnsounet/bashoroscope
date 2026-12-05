@@ -4,6 +4,9 @@ import { CATEGORY_LABEL, addDays, completeDays, streak, today } from '../game'
 import { insights } from '../analysis'
 import { PhotoImg } from './Photos'
 import { Report } from './Report'
+import { drawRecap, shareImage, weekRecap } from '../recap'
+import { bestOpenStreak, openStreak } from '../streak'
+import { toast } from '../reminders'
 import { ASPECTS, aspectById, byDate, changeTotals, overview, previousPhoto, verdict, zoneById, zoneTotals } from '../stats'
 
 const RANGES = [['7 j', 7], ['30 j', 30], ['90 j', 90], ['Tout', null]] as const
@@ -13,6 +16,7 @@ export function Stats() {
   const { state } = useGlow()
   const [range, setRange] = useState<number | null>(30)
   const [report, setReport] = useState(false)
+  const [recap, setRecap] = useState<string | null>(null)
   const o = useMemo(() => overview(state, range), [state, range])
   const since = range ? addDays(today(), -(range - 1)) : ''
   const totals = changeTotals(state.photos, since)
@@ -36,6 +40,16 @@ export function Stats() {
 
       <button className="ghost" onClick={() => setReport(true)}>📄 Rapport à partager (dermato, mois…)</button>
       {report && <Report onClose={() => setReport(false)} />}
+      <button className="ghost" onClick={() => setRecap(drawRecap(state, weekRecap(state)))}>🌸 Récap de ma semaine (image à partager)</button>
+      {recap && (
+        <div className="viewer recapview" role="dialog" aria-label="Récap de la semaine">
+          <div className="viewer-bar"><b>Ma semaine</b><button className="vbtn close" onClick={() => setRecap(null)} aria-label="Fermer">×</button></div>
+          <div className="recap-body">
+            <img src={recap} alt="Récap de la semaine" />
+            <button className="primary" onClick={() => shareImage(`glow-semaine-${today()}.png`, recap).then((r) => r === 'downloaded' && toast('Image enregistrée 📥')).catch(() => toast('Partage impossible'))}>📤 Partager / enregistrer</button>
+          </div>
+        </div>
+      )}
 
       <div className="tiles">
         <div className="tile"><b>{pct(o.ratio)}</b><small>soins faits</small></div>
@@ -130,6 +144,26 @@ export function Stats() {
           </>
         )}
       </section>
+
+      <section className="card">
+        <h2>Série d’ouvertures 🔥</h2>
+        <p><b>{openStreak(state, today(), true)}</b> jour{openStreak(state, today(), true) > 1 ? 's' : ''} de suite · record : <b>{bestOpenStreak(state)}</b></p>
+        <p className="muted small">Points gagnés en ouvrant l’appli chaque matin : {Object.entries(state.claimed).filter(([k]) => k.startsWith('open:')).reduce((a, [, v]) => a + v, 0)} ✨</p>
+      </section>
+
+      {Object.keys(state.notes).length > 0 && (
+        <section className="card">
+          <h2>Journal 📝</h2>
+          <ul className="journal">
+            {Object.entries(state.notes).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 10).map(([d, n]) => (
+              <li key={d}>
+                <span className="big">{n.mood ? ['😞', '😕', '😐', '🙂', '😄'][n.mood - 1] : '📝'}</span>
+                <span className="grow"><b>{label(d)}</b><small>{n.text || 'Humeur seulement'}</small></span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {zt.length > 0 && (
         <section className="card">

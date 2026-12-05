@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { initialState, normalize, uid, useGlow } from '../store'
-import { CATEGORY_LABEL, describeFreq, levelFor, streak, totalXp, today } from '../game'
+import { CATEGORY_LABEL, addDays, describeFreq, levelFor, streak, totalXp, today } from '../game'
 import { Mascot } from '../Mascot'
 import { CONCERNS, GOALS, SKIN_TYPES } from '../rewards'
 import { daysSince, manualBackup, readBackup } from '../backup'
@@ -132,7 +132,21 @@ export function Me({ replace }: { replace: (s: State) => void }) {
             <button key={id} className={state.settings.theme === id ? 'on' : ''} onClick={() => update((s) => ({ ...s, settings: { ...s.settings, theme: id } }))}>{l}</button>
           ))}
         </div>
+        <label className="check-row"><input type="checkbox" checked={state.settings.seasonal} onChange={(e) => update((s) => ({ ...s, settings: { ...s.settings, seasonal: e.target.checked } }))} /><span>🍂 Thème de saison <small>(les couleurs suivent le printemps, l’été, l’automne, l’hiver)</small></span></label>
         <p className="muted small">Les thèmes de couleur se débloquent dans l’onglet Compagnon.</p>
+      </section>
+
+      <section className="card">
+        <h2>Mode simplifié 🌿</h2>
+        <p className="muted small">Voyage, maladie, grosse fatigue : pendant ces jours, seul l’essentiel est demandé (nettoyer, hydrater, SPF, dents, douche). Ta routine complète n’est pas modifiée et tes jours simplifiés comptent pour ta série.</p>
+        <div className="row">
+          {[1, 3, 7].map((n) => (
+            <button key={n} className="ghost" onClick={() => update((s) => ({ ...s, lite: [...new Set([...s.lite, ...Array.from({ length: n }, (_, i) => addDays(today(), i))])] }))}>{n === 1 ? 'Aujourd’hui' : `${n} jours`}</button>
+          ))}
+        </div>
+        {state.lite.filter((d) => d >= today()).length > 0 && (
+          <button className="link" onClick={() => update((s) => ({ ...s, lite: s.lite.filter((d) => d < today()) }))}>Arrêter le mode simplifié ({state.lite.filter((d) => d >= today()).length} jour(s) prévu(s))</button>
+        )}
       </section>
 
       <Reminders />

@@ -9,6 +9,11 @@ import { bankLookup, searchBank, useBank } from '../bank'
 import { inferCategory, inferStep, stepById, stepsFor } from '../steps'
 import { ConflictsCard, ProductBadges, ProductIngredients, ProductLife } from './ProductExtras'
 import { lifeOf } from '../lifespan'
+import { resizeImage } from '../idb'
+import { buyList, euro, listText, markBought, monthlyCost } from '../shopping'
+import { RotationCard } from './RotationCard'
+import { StepIcon } from '../ui'
+import { toast } from '../reminders'
 import { addProductToRoutine, genericDuplicates, mergeInto, moveProduct, patchTask } from '../routine'
 import type { Category, Product, Slot, Task } from '../types'
 
@@ -151,7 +156,11 @@ function ProductDetail({ p, onClose }: { p: Product; onClose: () => void }) {
       </div>
       <div className="pd-body">
         <div className={`pd-hero cat-${category}`}>
-          {p.image ? <img className="pimg lg" src={p.image} alt="" /> : <div className="pimg lg ph">{stepById(p.step)?.emoji ?? '🧴'}</div>}
+          <label className="photo-pick" aria-label="Changer la photo du produit">
+            {p.image ? <img className="pimg lg" src={p.image} alt="" /> : <div className="pimg lg ph">{stepById(p.step)?.emoji ?? '🧴'}</div>}
+            <span className="cam">📷</span>
+            <input type="file" accept="image/*" capture="environment" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) patchP({ image: await resizeImage(f, 400) }); e.target.value = '' }} />
+          </label>
           <div className="grow">
             <input className="pd-name" value={p.name} onChange={(e) => rename({ name: e.target.value })} aria-label="Nom du produit" />
             <input className="pd-brand" value={p.brand} placeholder="Marque" onChange={(e) => rename({ brand: e.target.value })} aria-label="Marque" />
@@ -170,7 +179,7 @@ function ProductDetail({ p, onClose }: { p: Product; onClose: () => void }) {
             return (
               <div key={t.id} className="usage">
                 <div className="usage-head">
-                  <b>{t.emoji} {stepById(t.step)?.label ?? CATEGORY_LABEL[t.category]}</b>
+                  <b><StepIcon emoji={t.emoji} category={t.category} size="sm" /> {stepById(t.step)?.label ?? CATEGORY_LABEL[t.category]}</b>
                   <span className="chip2">{t.category === 'skin' ? 'Visage & corps' : CATEGORY_LABEL[t.category]}</span>
                 </div>
                 <CategoryStep category={t.category} step={t.step} onChange={(c, st) => setTaskUse(t.id, c, st)} />
@@ -214,6 +223,19 @@ function ProductDetail({ p, onClose }: { p: Product; onClose: () => void }) {
           <CategoryStep category={category} step={p.step} onChange={setMeta} />
           <p className="lbl">Problématiques ciblées</p>
           <ChipSelect options={concernOptions} value={p.concerns ?? []} onChange={(concerns) => patchP({ concerns })} />
+        </section>
+
+        <section className="card">
+          <h2>🛒 Achat</h2>
+          <div className="row">
+            <label className="grow">Prix payé (€)<input type="number" inputMode="decimal" min="0" step="0.01" value={p.price ?? ''} onChange={(e) => patchP({ price: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} placeholder="0,00" /></label>
+            <label className="grow">Dure environ
+              <select value={p.lastsMonths ?? 3} onChange={(e) => patchP({ lastsMonths: Number(e.target.value) })}>
+                {[1, 2, 3, 4, 6, 9, 12].map((m) => <option key={m} value={m}>{m} mois</option>)}
+              </select>
+            </label>
+          </div>
+          <label className="check-row"><input type="checkbox" checked={!!p.toBuy} onChange={(e) => patchP({ toBuy: e.target.checked })} /><span>À racheter (l’ajoute à ma liste de courses)</span></label>
         </section>
 
         <section className="card"><ProductLife p={p} /></section>
@@ -438,7 +460,7 @@ function ProductRow({ p, onOpen, reorder, first, last, onMove }: { p: Product; o
       <button className="prow-main" onClick={onOpen} aria-label={`Ouvrir ${p.name}`}>
         {p.image ? <img className="pimg" src={p.image} alt="" loading="lazy" /> : <div className="pimg ph">{stepById(p.step)?.emoji ?? '🧴'}</div>}
         <span className="grow">
-          <b>{alert} {p.name}</b>
+          <b>{alert} {p.name}{p.toBuy ? ' 🛒' : ''}</b>
           <small>{p.brand || 'Marque inconnue'}</small>
           <span className="chiprow">
             {stepById(p.step) && <span className="chip2">{stepById(p.step)!.label}</span>}
@@ -463,9 +485,22 @@ export function Products() {
   const [adding, setAdding] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [reorder, setReorder] = useState(false)
+  const [q, setQ] = useState('')
+  const [flt, setFlt] = useState<'all' | 'out' | 'soon' | 'buy'>('all')
+  const [shop, setShop] = useState(false)
 
   const inTab = (p: Product, t: Tab) => t === 'all' || (p.category ?? 'skin') === t || state.tasks.some((k) => k.productId === p.id && k.category === t)
-  const list = state.products.filter((p) => inTab(p, tab))
+  const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  const hit = (p: Product) =>
+    (!q.trim() || norm(`${p.name} ${p.brand}`).includes(norm(q.trim()))) &&
+    (flt === 'all' || (flt === 'out' && !p.finished && !state.tasks.some((t) => t.productId === p.id)) || (flt === 'soon' && ['soon', 'expired'].includes(lifeOf(p).state)) || (flt === 'buy' && !!p.toBuy))
+  const list = state.products.filter((p) => inTab(p, tab) && hit(p))
+  const { marked, suggested } = buyList(state)
+  const cost = monthlyCost(state)
+  const share = async (text: string) => {
+    try { if (navigator.share) { await navigator.share({ text }); return } } catch { return }
+    try { await navigator.clipboard.writeText(text); toast('Liste copiée 📋') } catch { toast('Impossible de copier la liste') }
+  }
   const ids = list.map((p) => p.id)
   const count = (t: Tab) => state.products.filter((p) => inTab(p, t)).length
   const inRoutine = state.products.filter((p) => state.tasks.some((t) => t.productId === p.id)).length
@@ -491,9 +526,62 @@ export function Products() {
         ))}
       </div>
 
-      <ConflictsCard />
+      <div className="searchrow">
+        <input type="search" placeholder="🔎 Chercher…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select value={flt} onChange={(e) => setFlt(e.target.value as typeof flt)} aria-label="Filtrer">
+          <option value="all">Tous</option>
+          <option value="out">Hors routine</option>
+          <option value="soon">Bientôt périmés</option>
+          <option value="buy">À racheter</option>
+        </select>
+      </div>
 
-      {list.length > 1 && (
+      <ConflictsCard />
+      <RotationCard />
+
+      {(marked.length > 0 || suggested.length > 0 || cost.counted > 0) && (
+        <section className="card shopcard">
+          <button className="rot-head" onClick={() => setShop(!shop)} aria-expanded={shop}>
+            <span>🛒 <b>Courses &amp; budget</b></span>
+            <small>{marked.length > 0 ? `${marked.length} à racheter` : cost.counted ? `~${euro(cost.total)}/mois` : ''} {shop ? '▴' : '▾'}</small>
+          </button>
+          {shop && (
+            <>
+              {cost.counted > 0 && <p className="budget">Ta routine coûte environ <b>{euro(cost.total)}</b> par mois <small>({cost.counted} produit{cost.counted > 1 ? 's' : ''} chiffré{cost.counted > 1 ? 's' : ''}{cost.missing > 0 ? `, ${cost.missing} sans prix` : ''})</small></p>}
+              {cost.counted === 0 && <p className="muted small">Ajoute un prix dans la fiche d’un produit pour voir le budget mensuel de ta routine.</p>}
+              {marked.length > 0 && (
+                <>
+                  <p className="lbl">À racheter</p>
+                  <ul className="journal">
+                    {marked.map((p) => (
+                      <li key={p.id}>
+                        <span className="grow"><b>{p.name}</b><small>{p.brand || 'Marque inconnue'}{p.price ? ` · ~${euro(p.price)}` : ''}</small></span>
+                        <button className="ghost sm" onClick={() => update((s) => markBought(s, p.id))}>✓ Racheté</button>
+                      </li>
+                    ))}
+                  </ul>
+                  <button className="ghost" onClick={() => share(listText(marked))}>📤 Partager la liste</button>
+                </>
+              )}
+              {suggested.length > 0 && (
+                <>
+                  <p className="lbl">Bientôt à renouveler</p>
+                  <ul className="journal">
+                    {suggested.map((p) => (
+                      <li key={p.id}>
+                        <span className="grow"><b>{p.name}</b><small>{lifeOf(p).state === 'expired' ? '⛔ Périmé' : `⏳ dans ${lifeOf(p).days} j`}</small></span>
+                        <button className="ghost sm" onClick={() => update((s) => ({ ...s, products: s.products.map((x) => (x.id === p.id ? { ...x, toBuy: true } : x)) }))}>＋ À racheter</button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      {list.length > 1 && !q && flt === 'all' && (
         <div className="orderbar">
           <small className="muted">{reorder ? 'Utilise ▲ ▼ : l’ordre de ta routine suit.' : 'Ton ordre = l’ordre dans la routine (réglable aussi dans Aujourd’hui)'}</small>
           <button className={`ghost sm ${reorder ? 'on' : ''}`} onClick={() => setReorder(!reorder)}>{reorder ? '✓ Terminé' : '↕️ Réorganiser'}</button>
@@ -509,7 +597,7 @@ export function Products() {
       ) : (
         <div className="empty">
           <div className="empty-emoji">{TABS.find((t) => t.id === tab)?.emoji}</div>
-          <p><b>{tab === 'all' ? 'Aucun produit pour l’instant' : `Rien dans « ${TABS.find((t) => t.id === tab)!.label} »`}</b></p>
+          <p><b>{q || flt !== 'all' ? 'Aucun résultat' : tab === 'all' ? 'Aucun produit pour l’instant' : `Rien dans « ${TABS.find((t) => t.id === tab)!.label} »`}</b></p>
           <p className="muted small">Scanne un code-barres, cherche par nom ou crée le tien.</p>
           <button className="primary" onClick={() => setAdding(true)}>＋ Ajouter un produit</button>
         </div>

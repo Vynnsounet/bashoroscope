@@ -64,6 +64,8 @@ export function conflicts(s: State): Conflict[] {
   for (let i = 0; i < used.length; i++)
     for (let j = i + 1; j < used.length; j++) {
       const A = used[i], B = used[j]
+      // en rotation, les deux produits ne sont jamais utilisés le même soir
+      if (s.rotation.on && s.rotation.order.includes(A.id) && s.rotation.order.includes(B.id)) continue
       const ta = s.tasks.filter((t) => t.productId === A.id), tb = s.tasks.filter((t) => t.productId === B.id)
       if (!ta.some((x) => tb.some((y) => slotsOverlap(x, y)))) continue
       const fa = scan(A.ingredients).map((f) => f.id), fb = scan(B.ingredients).map((f) => f.id)
